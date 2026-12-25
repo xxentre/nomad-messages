@@ -1,0 +1,53 @@
+# Nomad Messages
+
+A private chat app for your family or group, as a custom app for [Project NOMAD](https://www.projectnomad.us/). It runs on your own NOMAD server, so it needs **no internet**: messages show up on every phone, tablet and computer on your network within about a second.
+
+## What it does
+
+**Chats**
+- An **Everyone** chat, **direct messages** and **group chats** (with a name, emoji or picture).
+- **Pictures** (up to 6 per message, shrunk before sending), **emojis** with a built-in offline picker and `:shortcuts:`, **replies**, **reactions** inside the message bubble, **edit** and **delete**, **Seen by**, **"… is typing"**, and **search** across your messages.
+- **Sounds:** choose a sound for each device and for each chat, and upload your own (**custom tones**, kept on the server with your profile).
+
+**People and privacy**
+- Each person signs in with their own **PIN** (stored scrambled). PINs can be turned off per person, or for everyone while Admins keep theirs.
+- **Admins** manage people and settings. A setting decides whether Admins can read conversations they aren't in.
+- **Simple view for children:** no switching person or signing out, no deleting, a time limit for editing, and an emoji limit. Their device stays theirs.
+- **Devices** list: the server remembers each browser and phone that signs in, and whose it is.
+
+**Looking after it**
+- **Export** a conversation (web page or text), **full backup and restore**, automatic nightly backups (5 kept to start), and optional automatic cleanup of old messages and pictures.
+- Built-in **❓ Help** (works offline) and **ℹ️ About** with every version.
+- Delete people who haven't used it in a set number of days (Admins are never deleted).
+
+## What it works with
+
+| | |
+|---|---|
+| **Project NOMAD** | Runs as a NOMAD custom app (Docker), port **8580**. Any NOMAD server with Docker; it uses only Python's standard library (`python:3.12-slim`), so it works on Intel/AMD and ARM. |
+| **Browsers** | Firefox, Chrome, Safari and Edge on computers, phones and tablets. |
+| **N-Messages for Android** *(optional, separate)* | The Android app: notifications with the app closed, Reply from the notification, and every chat kept on the phone for use away from home. Built on your NOMAD server and offered at `http://<server>:8580/android`. Its code isn't in this repository yet. |
+| **N-Messages for Mac** *(optional, separate)* | A Mac app (Apple silicon, macOS 13+) that stays in the menu bar with notifications. Its code isn't in this repository yet. |
+| **Meshtastic LoRa radios** *(optional)* | Plug a Meshtastic radio into the NOMAD server by USB and chats also travel over the radio mesh, so people out of Wi-Fi range can take part from the Meshtastic phone app with their own radio. The small helper **nomad-mesh-bridge** (in `mesh-bridge/`) passes the USB radio to Nomad Messages. Needs Meshtastic firmware 2.5 or newer for encrypted direct messages. |
+| **Nomad Navigator** *(optional)* | Nomad Messages can share the radios' positions with [Nomad Navigator](https://github.com/xxentre/nomad-navigator) so they show on its map, protected by a key both apps share. Off until an Admin turns it on. |
+
+Without a radio, or without the phone apps, everything works the same in the browser.
+
+## Install
+
+1. Download the newest **nomad-messages-X.Y.Z.zip** from [Releases](https://github.com/xxentre/nomad-messages/releases).
+2. Follow **nomad-messages-build-steps.md** (also inside the zip as **Nomad Messages - Install Directions.html**, with copy buttons). It covers a new install, updating, the optional radio, and cleaning up old versions.
+
+The directions use `nomad1` as the server's name and `admin1` as the login; use your own.
+
+## Versions
+
+Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`. Every version has a git tag (`v1.1.2`) and a GitHub Release with its zip. What changed in each version is in the directions (*Changes in X.Y.Z*). How a release is made: [RELEASING.md](RELEASING.md).
+
+## Security
+
+Nomad Messages is made for a home or camp network. **Don't expose port 8580 (or the bridge's port 4403) to the internet.** Report security problems privately: see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) for Nomad Messages' own code. Bundled parts keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nomad Messages 1.1.2 - Install Directions</title>
+<style>
+body{font:16px/1.55 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:0 auto;padding:24px 20px 80px;color:#17202c;background:#fbfaf5}
+h1{font-size:28px;border-bottom:3px solid #34472f;padding-bottom:8px} h2{color:#34472f;font-size:22px;margin-top:36px;border-bottom:1px solid #d8dee7;padding-bottom:4px} h3{font-size:18px;margin-top:24px}
+code{background:#f1f4f8;border-radius:4px;padding:1px 5px;font-size:14px}
+pre{background:#0f1720;color:#e6edf3;border-radius:10px;padding:14px 16px;overflow:auto;margin:0} pre code{background:none;color:inherit;padding:0;font-size:14px}
+.code{position:relative;margin:10px 0} .copy{position:absolute;top:8px;right:8px;background:#4f7a3a;color:#fff;border:0;border-radius:6px;padding:4px 12px;cursor:pointer;font-size:13px}
+.copy.done{background:#1e9e5a}
+table{border-collapse:collapse;margin:10px 0;width:100%} td,th{border:1px solid #d8dee7;padding:6px 10px;text-align:left;vertical-align:top} th{background:#f4f6f9}
+hr{border:0;border-top:1px solid #d8dee7;margin:30px 0} a{color:#3f6a2c}
+@media print{.copy{display:none}}
+</style></head><body>
+<h1>Nomad Messages 1.1.2: Build and Install on nomad1</h1>
+<p>Nomad Messages is a private chat app for your family or group. It runs on nomad1, so it needs no internet. Messages show up on every device on your network within about a second.</p>
+<p>You can send text, <strong>pictures</strong> (up to 6 per message) and <strong>emojis</strong>. There is an <strong>Everyone</strong> chat with all people in it, plus <strong>direct messages</strong> between two people and <strong>group chats</strong>. You can also reply, react with an emoji, edit or delete a message, see who has read it, and search.</p>
+<p><strong>New in 1.1.2: your radios on Nomad Navigator's map.</strong> Nomad Messages now keeps the position reports your Meshtastic radios send, and can share them with <strong>Nomad Navigator</strong> (port 8590), protected by a key you paste in both apps. <strong>⚙ › 📡 Meshtastic › Radios</strong> gets a <strong>Position</strong> column, and the new box <strong>🧭 Share radio positions with Nomad Navigator</strong> turns sharing on. Nothing is shared until an Admin turns it on. See <strong>Step 10j</strong> and <strong>Changes in 1.1.2</strong> below. The bridge doesn't change (it stays 1.0.1).</p>
+<p><strong>In 1.1.1</strong> (three changes; see <strong>Changes in 1.1.1</strong> below):
+- <strong>Group replies from a radio reach everyone's radio.</strong> In a group set to "Send to each member's own radio", a reply someone sends from their radio is passed on to every other member's radio as <code>[Camping] Dad: …</code>, each one encrypted for that radio only. Everyone in the group sees every reply, in the app or on their radio.
+- <strong>New setting: "Admins can read all conversations"</strong> (⚙ › 🔑 Sign-in, on to start). Turned off, Admins don't see direct messages or groups they aren't in at all. Changing it needs the Admin PIN, and the sign-in screen and ℹ️ About always say which way it's set. It's a rule in the app, not encryption.
+- <strong>nomad-mesh-bridge 1.0.1</strong> only lets Docker apps on nomad1 (Nomad Messages) use the base radio. Other computers on your network are turned away. If you set up the radio with 1.1.0, update the bridge too (<strong>Step 10i</strong>).</p>
+<p><strong>In 1.1.0: Meshtastic LoRa radios (optional).</strong> Plug a Meshtastic radio into nomad1 by USB, and people out of Wi-Fi range can still talk in the same chats, using the Meshtastic app on their phone with their own radio (for example your SenseCAP T1000-E radios). Everyone can go over the radio's channel, direct messages go to the person's own radio, and a group can use its own channel or each member's radio. Each radio can be matched to a person, so it shows their name and picture. <strong>Nothing changes until an Admin turns it on</strong>, and without a radio everything works as before. A small helper, <strong>nomad-mesh-bridge</strong>, passes the USB radio to Nomad Messages (Nomad's app form can't hand a USB device to an app). See <strong>Step 10</strong>, <strong>Meshtastic (LoRa radio)</strong> and <strong>Changes in 1.1.0</strong> below.</p>
+<p><strong>In 1.0.7:</strong> fixes <strong>N-Messages (Android and Mac) checking nomad1 many times a second after anyone typed</strong>, which made the chat list, + New and the name button stop responding. Build <strong>N-Messages for Android 1.0.6</strong> and <strong>N-Messages for Mac 1.0.1</strong> too (they carry this page). See <strong>Changes in 1.0.7</strong> below.</p>
+<p><strong>In 1.0.6:</strong> a <strong>web-only install</strong> (no Android app built) no longer mentions Android anywhere; it all appears by itself once N-Messages is built. The page is also shared with <strong>N-Messages for Mac</strong> again. See <strong>Changes in 1.0.6</strong> below.</p>
+<p><strong>In 1.0.5:</strong> <strong>know when someone reacts to your message</strong>: the chat's sound plays and a note says who reacted (and N-Messages shows a notification, even when it's closed). Each device can turn it off. See <strong>Changes in 1.0.5</strong> below.</p>
+<p><strong>In 1.0.4:</strong> <strong>reactions sit inside the message bubble</strong>, right under the words, on the same line as the time. See <strong>Changes in 1.0.4</strong> below.</p>
+<p><strong>In 1.0.3:</strong> <strong>Simple view for children</strong> (no Switch person or Sign out, no deleting, a time limit for editing, and an emoji limit), <strong>devices remembered on nomad1</strong> (a child's device stays theirs, even after N-Messages is reinstalled), an Admin <strong>📱 Devices</strong> list, and <strong>tooltips</strong> on buttons and settings. See <strong>Changes in 1.0.3</strong> below.</p>
+<p><strong>In 1.0.2:</strong> <strong>❓ Help</strong> with searchable topics, <strong>ℹ️ About</strong> with every version, <strong>custom tones</strong> (upload your own sounds, one default sound per device plus a sound for each chat), a <strong>Get N-Messages</strong> download link and button for everyone with a <strong>QR code</strong> on computers, and a <strong>change log</strong> box. It also gets N-Messages <strong>1.0.1</strong> ready (custom notification sounds), built separately with <code>n-messages-1.0.1.zip</code>. See <strong>Changes in 1.0.2</strong> below.</p>
+<p>Every person has their own <strong>PIN</strong>. Each person has a <strong>"No PIN for this person"</strong> checkbox, and an Admin can <strong>turn off PINs for everyone</strong> while still <strong>keeping the Admin PIN on</strong>. To start, <strong>Admins can read all conversations</strong>; an Admin can turn that off (see <strong>Who sees what</strong>). Everyone else sees only the conversations they are in.</p>
+<h2>App info for Nomad</h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Docker Image</td>
+<td><code>local/nomad-messages:1.1.2</code></td>
+</tr>
+<tr>
+<td>Display name</td>
+<td><code>Nomad Messages</code></td>
+</tr>
+<tr>
+<td>Category</td>
+<td><code>Productivity</code></td>
+</tr>
+<tr>
+<td>Icon</td>
+<td><code>Notes</code></td>
+</tr>
+<tr>
+<td>Port Mapping</td>
+<td><code>8580 &gt; 8580</code></td>
+</tr>
+<tr>
+<td>Volume Mount</td>
+<td><code>/opt/project-nomad/storage/nomad-messages : /app</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>What's in the zip</strong> (folder <code>nomad-messages</code>):
+- <code>Dockerfile</code> (8 lines).
+- <code>server.py</code>, which is the whole server in one file. It uses only Python's built-in library, so there is no <code>pip install</code>.
+- <code>public/</code>, which holds the web page: <code>index.html</code>, <code>app.js</code>, <code>app.css</code>, <code>emoji.js</code> (the built-in emoji list, so emojis work offline), <code>help.js</code> (the Help topics, so Help works offline), <code>qr.js</code> (makes the QR code on nomad1, no internet needed; the free MIT-licensed qrcode-generator library) and <code>favicon.svg</code>.
+- <code>mesh-bridge/</code> (new in 1.1.0): <code>bridge.py</code> and its <code>Dockerfile</code> (6 lines) for <strong>nomad-mesh-bridge</strong>, the helper for a USB Meshtastic radio. Built only if you use a radio (Step 10). It is <strong>not</strong> added to Project NOMAD.
+- These directions twice: as <code>nomad-messages-build-steps.md</code>, and as <strong>Nomad Messages - Install Directions.html</strong>. Double-click the HTML file, then use the Copy buttons.</p>
+<p><strong>The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.1.1).</strong> Your people, PINs, conversations, messages, pictures, settings and backups all carry over. <strong>When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.</strong> Step 10 (the radio) is optional, any time later.</p>
+<p>These files are too big to paste with nano, so copy them with <code>scp</code> (Step 1), like you did for Recipe Box and Nomad Docs.</p>
+<p><strong>One download:</strong> the build uses the <code>python:3.12-slim</code> base image. If you already built Checklist, Multi Timer or the Herb app on nomad1, it's already there and no internet is needed. Otherwise the first build downloads it once (about 45 MB).</p>
+<p>You need two Terminal tabs on the Mac:
+- <strong>Mac tab:</strong> a normal Terminal tab (<strong>Cmd+T</strong>).
+- <strong>SSH tab:</strong> a tab logged in to nomad1 (<code>ssh admin1@nomad1</code>).</p>
+<hr />
+<h2>Step 1: Unzip and copy to nomad1 (Mac tab)</h2>
+<p>Download <strong>nomad-messages-1.1.2.zip</strong> from the chat into Downloads. Then run these in the Mac tab, and enter the admin1 password when asked:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">cd ~/Downloads
+rm -rf nm112
+unzip -q nomad-messages-1.1.2.zip -d nm112
+scp -r nm112/nomad-messages admin1@nomad1:~/
+</code></pre></div>
+<p>Every file should reach <strong>100%</strong>. If you have an older version in <code>~/nomad-messages</code> on nomad1, this replaces those files.</p>
+<h2>Step 2: Log in to nomad1 (SSH tab)</h2>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">ssh admin1@nomad1
+</code></pre></div>
+<h2>Step 3: Check the files (SSH tab)</h2>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">cd ~/nomad-messages
+wc -c Dockerfile server.py public/app.js public/app.css public/emoji.js public/help.js public/qr.js public/index.html mesh-bridge/bridge.py mesh-bridge/Dockerfile
+grep -o 'APP_VERSION = &quot;1.1.2&quot;' server.py
+</code></pre></div>
+<p>You should see these sizes:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Dockerfile</code></td>
+<td>213</td>
+</tr>
+<tr>
+<td><code>server.py</code></td>
+<td>139881</td>
+</tr>
+<tr>
+<td><code>public/app.js</code></td>
+<td>214534</td>
+</tr>
+<tr>
+<td><code>public/app.css</code></td>
+<td>23726</td>
+</tr>
+<tr>
+<td><code>public/emoji.js</code></td>
+<td>173182</td>
+</tr>
+<tr>
+<td><code>public/help.js</code></td>
+<td>20590</td>
+</tr>
+<tr>
+<td><code>public/qr.js</code></td>
+<td>56694</td>
+</tr>
+<tr>
+<td><code>public/index.html</code></td>
+<td>498</td>
+</tr>
+<tr>
+<td><code>mesh-bridge/bridge.py</code></td>
+<td>5737</td>
+</tr>
+<tr>
+<td><code>mesh-bridge/Dockerfile</code></td>
+<td>190</td>
+</tr>
+</tbody>
+</table>
+<p>The last line should be <code>APP_VERSION = "1.1.2"</code>. If anything is different, run Step 1 again.</p>
+<h2>Step 4: Make the data folder (SSH tab, new install only)</h2>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo mkdir -p /opt/project-nomad/storage/nomad-messages
+sudo ls -ld /opt/project-nomad/storage/nomad-messages
+</code></pre></div>
+<h2>Step 5: Build the image (SSH tab)</h2>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">cd ~/nomad-messages
+sudo docker build -t local/nomad-messages:1.1.2 .
+</code></pre></div>
+<p>Wait for <code>naming to docker.io/local/nomad-messages:1.1.2</code> (or <code>Successfully tagged local/nomad-messages:1.1.2</code>).</p>
+<h2>Step 6 (optional): Quick test (SSH tab)</h2>
+<p>If Nomad Messages is already running in Nomad, stop it first, because the test uses the same port.</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker run --rm -p 8580:8580 -v /opt/project-nomad/storage/nomad-messages:/app local/nomad-messages:1.1.2
+</code></pre></div>
+<p>You should see <code>Nomad Messages 1.1.2 listening on port 8580 (data in /app)</code>. Open <strong>http://nomad1:8580</strong> in Firefox. The tab should say <strong>Nomad Messages</strong>. Press <strong>Ctrl+C</strong> in the SSH tab to stop the test.</p>
+<h2>Step 7: Add or update the app in Project NOMAD (Firefox)</h2>
+<ol>
+<li>Open <strong>http://nomad1:8080</strong>.</li>
+<li><strong>New install:</strong> open the custom app / Add App form. <strong>Updating:</strong> edit <strong>Nomad Messages</strong> and change only the Docker Image to <code>local/nomad-messages:1.1.2</code>.</li>
+<li>Enter the values below. Each one can be copied.</li>
+</ol>
+<p><strong>Docker Image:</strong></p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>local/nomad-messages:1.1.2
+</code></pre></div>
+<p><strong>Display name:</strong></p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>Nomad Messages
+</code></pre></div>
+<p><strong>Category:</strong></p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>Productivity
+</code></pre></div>
+<p><strong>Icon:</strong> Notes</p>
+<p><strong>Port Mapping:</strong> the host and container port are both</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>8580
+</code></pre></div>
+<p><strong>Volume Mount</strong>, host path:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>/opt/project-nomad/storage/nomad-messages
+</code></pre></div>
+<p>container path:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>/app
+</code></pre></div>
+<ol start="4">
+<li>Save, then start (or restart) the app. The Nomad tab shows <strong>Nomad Messages</strong>.</li>
+</ol>
+<h2>Step 8: First start, which makes you the Admin (new install only)</h2>
+<ol>
+<li>Open <strong>http://nomad1:8580</strong>. The first visit shows <strong>Set up Nomad Messages</strong>.</li>
+<li>Type your name, pick a color, and type a PIN of 4 to 8 digits twice. Then click <strong>Create and sign in</strong>. <strong>This first person is the Admin (⭐).</strong></li>
+<li>Open <strong>⚙ › 👥 People › + Add person</strong> for each person. Give each one a name and a color. You can:
+   - tick <strong>⭐ Admin</strong> for another adult who should manage things,
+   - tick <strong>No PIN for this person</strong> if they should sign in just by tapping their name,
+   - give a <strong>starting PIN</strong> (they must change it at their first sign-in), or leave it empty so <strong>they choose their own PIN the first time they sign in</strong>.</li>
+</ol>
+<h2>Step 9: Each device</h2>
+<ol>
+<li>Open <strong>http://nomad1:8580</strong> and bookmark it. After an update, press <strong>Cmd+Shift+R</strong> (Mac) or <strong>Ctrl+Shift+R</strong> (Windows) once to load the new version. The bottom of ⚙ Settings should say <strong>Nomad Messages 1.1.2</strong>.</li>
+<li><strong>Who's using this device?</strong> Tap your name (and type your PIN if it asks). That browser stays signed in as you until you choose <strong>Switch person</strong> or <strong>Sign out</strong> from your name button (top right).</li>
+<li>Click anywhere on the page once so the browser allows message sounds. If you see the yellow <strong>"Click anywhere to turn on message sounds"</strong> bar, click it.</li>
+</ol>
+<h2>Step 10 (optional): Add a Meshtastic radio</h2>
+<p>Skip this if you don't have a radio yet. Nomad Messages works the same without one, and you can do this step any time later.</p>
+<p><strong>What you need:</strong> a Meshtastic radio for nomad1 (the <strong>base radio</strong>, for example a muzi works SuperBase, RAK WisMesh Pocket v2 or Heltec V4) with a <strong>USB data cable</strong> (some cables only charge), plus an external antenna up high if you have one. Your handheld radios (the T1000-Es) don't plug into anything; each person uses the Meshtastic app on their phone with their own radio.</p>
+<h3>10a. Set up the base radio first (phone)</h3>
+<p>With the <strong>Meshtastic app</strong> on your phone, connect to the base radio by Bluetooth, like your other radios, and set:
+- <strong>Region:</strong> the same as your other radios (US).
+- <strong>LoRa preset:</strong> the same as your other radios (LongFast to start).
+- <strong>Channels:</strong> the same as your other radios. For a family-only chat, give all your radios the same <strong>private channel</strong> (in the app: Channels › share the QR code from one radio to the others).
+- <strong>User › Long name:</strong> something like <code>Camp Base</code> (people see this name in their Meshtastic app).</p>
+<p>Leave <strong>Settings › Device › Serial</strong> on (it is on to start). Then plug the base radio into one of nomad1's USB ports.</p>
+<h3>10b. Find the radio (SSH tab)</h3>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">ls -l /dev/serial/by-id/
+</code></pre></div>
+<p>You should see one line for the radio, ending in <code>-&gt; ../../ttyACM0</code> (or <code>ttyUSB0</code>), for example <code>usb-RAKwireless_WisCore_RAK4631_Board_...-if00</code>. If nothing is listed, try another USB cable (a charge-only cable shows nothing) and check <code>sudo dmesg | tail</code>.</p>
+<p>Keep that name for the next commands:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">RADIO=/dev/serial/by-id/$(ls /dev/serial/by-id/ | head -1)
+echo $RADIO
+</code></pre></div>
+<p>It must show the radio's line from above. If nomad1 has other USB serial devices, set it by hand instead, for example <code>RADIO=/dev/serial/by-id/usb-RAKwireless_...-if00</code>.</p>
+<h3>10c. Build the bridge (SSH tab)</h3>
+<p>nomad-mesh-bridge passes the USB radio to Nomad Messages on port <strong>4403</strong> (Meshtastic's network port). Nomad's app form can't give an app a USB device, so the bridge runs next to Nomad, on its own:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">cd ~/nomad-messages/mesh-bridge
+sudo docker build -t local/nomad-mesh-bridge:1.0.1 .
+</code></pre></div>
+<p>Wait for <code>naming to docker.io/local/nomad-mesh-bridge:1.0.1</code>. It uses the same <code>python:3.12-slim</code> base image, so no internet is needed.</p>
+<h3>10d. Start the bridge (SSH tab, once)</h3>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
+  --device $RADIO:/dev/meshradio \
+  -p 4403:4403 local/nomad-mesh-bridge:1.0.1
+</code></pre></div>
+<p>It starts by itself after nomad1 restarts. If the radio is unplugged, it stops after 30 seconds and Docker starts it again (it waits until the radio is back).</p>
+<p>Check it:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker ps --filter name=nomad-mesh-bridge --format '{{.Names}}  {{.Status}}'
+sudo docker logs nomad-mesh-bridge
+</code></pre></div>
+<p>You should see <code>nomad-mesh-bridge  Up …</code> and, in the log, <code>accepting connections from: 127.0.0.0/8, 172.16.0.0/12</code> and <code>radio open</code>.</p>
+<p><strong>Only Nomad Messages can use the bridge.</strong> It accepts connections only from nomad1 itself and from Docker apps on nomad1 (Docker's own <code>172.16–31.x.x</code> addresses). Other computers on your network are refused, and the log says <code>refused 192.168.1.23 (not a Docker app; …)</code>. To let one trusted computer in (for example a laptop running the Meshtastic app, while Nomad Messages has the radio turned off: only one program can use the radio at a time), add <code>-e ALLOW=</code> with its address, or a range like <code>192.168.1.0/24</code>, to the <code>docker run</code> line above (after <code>sudo docker rm -f nomad-mesh-bridge</code>):</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
+  --device $RADIO:/dev/meshradio -e ALLOW=192.168.1.50 \
+  -p 4403:4403 local/nomad-mesh-bridge:1.0.1
+</code></pre></div>
+<h3>10e. Turn it on in Nomad Messages (Firefox, as an Admin)</h3>
+<ol>
+<li>Open <strong>http://nomad1:8580</strong>, then <strong>⚙ › 📡 Meshtastic</strong>.</li>
+<li>Tick <strong>Use a Meshtastic radio</strong>. Leave <strong>Address</strong> as <code>auto</code> and <strong>Port</strong> <code>4403</code>. Click <strong>Save</strong>.</li>
+<li>Within a few seconds the bar shows <strong>🟢 Connected to Camp Base</strong> (your base radio's name) with its firmware and how many radios it has heard. <strong>🔌 Test</strong> checks something answers. <strong>↻ Refresh</strong> updates the bar.</li>
+<li>The bridge log now says <code>connected: 172.…</code>. If it says <code>refused …</code> with the address of Nomad Messages instead, see <strong>Troubleshooting</strong>.</li>
+</ol>
+<h3>10f. Choose which chats go over the radio</h3>
+<p>Still in ⚙ › 📡 Meshtastic, under <strong>💬 Chats</strong>:
+- <strong>Everyone</strong> is set to <strong>Channel 0</strong> (the radio's primary channel) when you first turn it on. If that channel is the public default (LongFast), strangers nearby can read and write in Everyone: pick your <strong>private channel</strong> instead, or <strong>Keep on nomad1 only</strong>.
+- <strong>Groups</strong> stay on nomad1 until you pick <strong>a radio channel</strong> (one chat per channel) or <strong>Send to each member's own radio</strong>.
+- <strong>Direct messages</strong> go to the other person's radio when they have one linked. You can set a DM to <strong>Keep on nomad1 only</strong>.</p>
+<p>You can also change one chat from its <strong>ⓘ</strong> panel › <strong>📡 Meshtastic radio</strong>.</p>
+<h3>10g. Link each person's radio</h3>
+<p>Either way works:
+- <strong>Each person:</strong> ⚙ › 👤 My profile › <strong>📡 My radio › Link my radio</strong> shows a 4-digit code. In the Meshtastic app on their phone (connected to <strong>their</strong> radio), send the code as a <strong>direct message</strong> to <strong>Camp Base</strong>. Their radio answers <code>✓ Nomad Messages: this radio is now (name).</code>
+- <strong>An Admin:</strong> ⚙ › 📡 Meshtastic › <strong>📻 Radios</strong>: pick the person beside each radio.</p>
+<p>A radio that isn't matched shows as its own <strong>📡 person</strong> (for example "Dad T1000 📡") the first time it sends a message. Matching it later moves its messages to the person.</p>
+<h3>10h. Try it</h3>
+<ol>
+<li>On a phone with the Meshtastic app and a T1000-E, open the channel linked to Everyone and send <code>hello from the radio</code>. It shows in <strong>Everyone</strong> within a few seconds, with <strong>· 📡</strong> beside the time.</li>
+<li>In Nomad Messages, send <code>hi radio</code> in Everyone. The T1000-E's phone shows <code>Mom: hi radio</code>, and the message gets <strong>✓📡</strong> beside the time when the radio confirms it.</li>
+<li>Send a direct message in Nomad Messages to the person whose radio you linked. It arrives on their radio as a direct message from Camp Base. Their reply comes back into the same chat.</li>
+<li>From the radio, send Camp Base <code>@Mom on my way</code> or <code>#Camping fire at 8</code>: it lands in that chat.</li>
+<li><strong>Group replies (1.1.1):</strong> set a group to <strong>Send to each member's own radio</strong> and link two radios to people in it. Send <code>#Camping hello</code> from one radio: it shows in the group, and the other radio gets <code>[Camping] Dad: hello</code>. The radio that sent it doesn't get a copy.</li>
+</ol>
+<h3>10i. Update the bridge to 1.0.1 (only if you set up the radio with 1.1.0)</h3>
+<p>Skip this on a first setup (10c and 10d already built 1.0.1). After Step 1 copied the new files, in the SSH tab:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">cd ~/nomad-messages/mesh-bridge
+sudo docker build -t local/nomad-mesh-bridge:1.0.1 .
+RADIO=/dev/serial/by-id/$(ls /dev/serial/by-id/ | head -1)
+echo $RADIO
+sudo docker rm -f nomad-mesh-bridge
+sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
+  --device $RADIO:/dev/meshradio \
+  -p 4403:4403 local/nomad-mesh-bridge:1.0.1
+sudo docker logs nomad-mesh-bridge
+</code></pre></div>
+<p><code>echo $RADIO</code> must show the radio, as in 10b. The log should show <code>Nomad Mesh Bridge 1.0.1</code>, <code>accepting connections from: …</code> and <code>radio open</code>, and within a few minutes <code>connected: 172.…</code> (Nomad Messages reconnects by itself; <strong>↻ Refresh</strong> in ⚙ › 📡 Meshtastic to see 🟢). Then remove the old bridge image (see <strong>Cleaning up old versions</strong>).</p>
+<h3>10j. Share radio positions with Nomad Navigator (new in 1.1.2, optional)</h3>
+<p>Do this once Nomad Navigator is installed (its own directions, port 8590). Both apps run on nomad1, so nothing else is needed.
+1. <strong>Nomad Navigator:</strong> ⚙ › Admin › 📡 <strong>Radio positions</strong> › <strong>Make one</strong> (next to Shared key), then <strong>📋</strong> to copy it, and <strong>Save</strong>.
+2. <strong>Nomad Messages:</strong> ⚙ › 📡 <strong>Meshtastic</strong>, scroll down to <strong>🧭 Share radio positions with Nomad Navigator</strong>. Paste the key into <strong>Shared key</strong>, tick <strong>Share radio positions with Nomad Navigator</strong>, and press <strong>Save</strong>. (Or press <strong>Make one</strong> here first and paste it into Nomad Navigator instead; what matters is that both have the same key.)
+3. <strong>Nomad Navigator:</strong> leave the address as <strong>auto</strong>, tick <strong>Show radio positions on the map</strong>, and press <strong>Test connection now</strong>. It should say <strong>✅ Connected — 4 radios reporting</strong> (one for each radio that has sent a position, the base radio included if it has one).
+4. The <strong>Position</strong> column in ⚙ › 📡 Meshtastic › 📻 Radios shows when each radio last sent its position, and the 🧭 box shows when Nomad Navigator last asked.</p>
+<p><strong>If a radio has no position (—):</strong> it has no GPS fix yet (take it outside for a few minutes), its position is turned off, or it shares only a rough position. In the Meshtastic app for that radio: <strong>Position</strong> › turn on GPS / smart position, and set a broadcast interval (15 minutes is the Meshtastic default; shorter moves the dot more often but uses more airtime and battery). On your private channel, set <strong>Position precision</strong> to full. A radio without GPS can use its phone's location (Meshtastic app › share phone location) or a fixed position.</p>
+<p>If Nomad Navigator says <strong>“Nomad Messages refused the key”</strong>: the keys differ, or the box in step 2 isn't ticked.</p>
+<hr />
+<h2>Changes in 1.1.2 (from 1.1.1)</h2>
+<ul>
+<li><strong>Radio positions.</strong> Nomad Messages now keeps each radio's latest position (latitude, longitude, height) from the position reports radios send over the mesh, and from the base radio's list of known radios when it connects. Battery levels now also update from the radios' telemetry reports.</li>
+<li><strong>⚙ › 📡 Meshtastic › 📻 Radios</strong> has a new <strong>Position</strong> column: 📍 and how long ago, or — if that radio hasn't sent one.</li>
+<li><strong>🧭 Share radio positions with Nomad Navigator</strong> (new box in ⚙ › 📡 Meshtastic): off to start. With a shared key (<strong>Make one</strong>, <strong>📋 Copy</strong>), Nomad Navigator can read the positions over nomad1 (<code>/api/mesh/positions</code>; a wrong or missing key is refused). Each radio comes with its matched person's name and color, so the map shows “Dad” in Dad's color. Who can see them is chosen in Nomad Navigator.</li>
+<li>Up to <strong>3 days</strong> of each radio's trail is kept, in <code>data/mesh-positions.json</code>. Positions are <strong>not in backups</strong> and stay on nomad1. Names and battery are remembered across restarts.</li>
+<li><strong>❓ Help:</strong> a new topic <strong>Radio positions on Nomad Navigator's map</strong>.</li>
+<li>The bridge (nomad-mesh-bridge 1.0.1) and N-Messages (Android 1.0.6, Mac 1.0.2) don't change and keep working with 1.1.2.</li>
+</ul>
+<h2>Changes in 1.1.1 (from 1.1.0)</h2>
+<ul>
+<li><strong>Group replies from a radio reach everyone's radio.</strong> In a group set to <strong>Send to each member's own radio</strong>, a message that someone sends from their radio (with <code>#Group</code>, or as a reply) is shown in the app and also sent to every other member's linked radio as <code>[Group] Name: …</code>. It isn't sent back to the radio it came from. People who unticked <strong>Send my chats to my radio too</strong> don't get it on their radio. The forwarded message gets the same 🕓📡 / ✓📡 / ⚠️📡 marks.</li>
+<li><strong>Encrypted over the air:</strong> each copy is a Meshtastic direct message to one radio, encrypted for that radio only (Meshtastic firmware 2.5 or newer on every radio). Radios that pass it along can't read it. On nomad1 it is saved like every other message (and in backups).</li>
+<li><strong>Airtime:</strong> each reply sends one radio message per other member with a radio (4 radios in the group → 3 radio messages).</li>
+<li>The same goes for direct messages: <code>@Tim …</code> from Dad's radio reaches Tim's radio too. A direct <code>#Group</code> message to the base radio for a group linked to a <strong>channel</strong> is passed on to that channel. Messages heard on a channel aren't sent out again (everyone on the channel already has them).</li>
+<li><strong>Admins can read all conversations (on or off).</strong> A new setting in ⚙ › 🔑 Sign-in, <strong>on</strong> to start (the same as before). <strong>Off:</strong> Admins don't see direct messages or groups they aren't in at all: not in the list, search, export, pictures or ⚙ › 📡 Meshtastic, and they can't open, rename or delete them. <strong>On again:</strong> everything is back; nothing is deleted. Changing it (either way) asks for the Admin's PIN, and the sign-in screen and ℹ️ About always say which way it's set. <strong>It is not encryption:</strong> messages are still saved on nomad1 and in backup files.</li>
+<li><strong>nomad-mesh-bridge 1.0.1:</strong> accepts connections only from nomad1 and its Docker apps; others are refused and logged. <code>ALLOW=</code> adds a trusted address. Update it with <strong>Step 10i</strong>.</li>
+<li><strong>❓ Help:</strong> a new topic <strong>Admins can read all conversations (on or off)</strong>; the Meshtastic topics explain group replies, privacy and the bridge.</li>
+<li><strong>N-Messages (Android 1.0.6, Mac 1.0.2) keep working</strong> with 1.1.1, and they follow the new Admin setting (they only ever hold the chats nomad1 lets them see).</li>
+</ul>
+<h2>Changes in 1.1.0 (from 1.0.7)</h2>
+<ul>
+<li><strong>Meshtastic LoRa radios (optional).</strong> A base radio plugged into nomad1 by USB carries chats to people out of Wi-Fi range. They use the Meshtastic app on their phone with their own radio, and they don't need Nomad Messages. See <strong>Meshtastic (LoRa radio)</strong> below.</li>
+<li><strong>nomad-mesh-bridge 1.0.0</strong>, a small helper started once from the SSH tab (Step 10), passes the USB radio to Nomad Messages on port 4403.</li>
+<li><strong>⚙ › 📡 Meshtastic</strong> (Admins): turn it on, the connection status, which chats go over the radio, the radios heard (with battery and hops), matching radios to people, children's sending, and the reply time.</li>
+<li><strong>⚙ › 👤 My profile › 📡 My radio</strong> (everyone): link your own radio with a 4-digit code, and choose whether your chats also go to your radio.</li>
+<li><strong>In each chat:</strong> 📡 under the name of a chat that goes over the radio, a radio counter under the message box (about 200 bytes per radio message), marks beside the time (🕓📡 waiting, 📡 sent, ✓📡 delivered, ⚠️📡 not confirmed: click to send again, 📡✕ stayed on nomad1), and <strong>· 📡</strong> on messages that came in over the radio. The <strong>ⓘ</strong> panel shows how the chat travels; Admins can change it there.</li>
+<li><strong>Three new ❓ Help topics</strong> (Meshtastic, Which chats go over the radio, My radio) and a <strong>📡 Meshtastic radio</strong> line in ℹ️ About.</li>
+<li>Radio settings and matches are part of <strong>Export / Backup / Restore</strong>, like everything else. Messages waiting for the radio are kept when Nomad Messages restarts.</li>
+<li><strong>Without a radio nothing changes</strong>, and Meshtastic stays off until an Admin turns it on.</li>
+<li><strong>N-Messages (Android 1.0.6, Mac 1.0.2) keep working</strong> with 1.1.0. They show radio messages like any other messages, without the 📡 marks and settings, until they're rebuilt with this page.</li>
+</ul>
+<h2>Changes in 1.0.7 (from 1.0.6)</h2>
+<ul>
+<li><strong>Fix for N-Messages (Android and Mac):</strong> nomad1 keeps a counter that goes up whenever someone is typing (for "Ed is typing…"). The apps never remembered its new value, so once anyone typed, an open N-Messages checked nomad1 again and again, many times a second. That redrew the chat list constantly, so clicks on the list, <strong>+ New</strong> and the name button were lost, and on phones it wasted battery. Restarting Nomad Messages only helped until the next person typed. The page now remembers the counter.</li>
+<li><strong>Safety limit:</strong> N-Messages never checks more than about once a second. If syncing keeps failing, it waits longer each time (up to 5 minutes) and the bar shows <strong>⚠️ Couldn't sync with nomad1: (reason) · Try again</strong>.</li>
+<li><strong>Browsers were not affected</strong> and see no change.</li>
+<li>Build <strong>N-Messages for Android 1.0.6</strong> (<code>n-messages-1.0.6.zip</code>) and <strong>N-Messages for Mac 1.0.1</strong> (<code>n-messages-mac-1.0.1.zip</code>): the fix is in the page they carry inside.</li>
+<li>Nothing changes in your messages.</li>
+</ul>
+<h2>Changes in 1.0.6 (from 1.0.5)</h2>
+<ul>
+<li><strong>Web only? No Android mentions.</strong> Until N-Messages has been built on nomad1 (no APK in <code>/opt/project-nomad/storage/nomad-messages/android</code>), these are hidden too:</li>
+<li><strong>❓ › ℹ️ About:</strong> the "N-Messages (Android) on nomad1" row and the <strong>📝 Change log</strong> button;</li>
+<li><strong>⚙ › 📦 Android app</strong> (Admins);</li>
+<li>the <strong>N-Messages on Android</strong> Help topic, the N-Messages lines in other topics, and the ❓ links to it;</li>
+<li><strong>http://nomad1:8580/android</strong> answers "Not found".
+  (1.0.5 already hid the Get N-Messages pop-up, the name-menu item and ⚙ › This device › Get the Android app.)</li>
+<li><strong>They all come back by themselves</strong> as soon as an APK is built: no setting, no restart. Inside N-Messages nothing changes.</li>
+<li>The page now has <strong>N-Messages for Mac's</strong> Mac wording and settings built in (they only show inside the Mac app), so the Mac app and nomad1 use the same page again. Browsers and Android see no change.</li>
+<li>No new N-Messages (Android or Mac) is needed. Nothing changes in your messages.</li>
+</ul>
+<h2>Changes in 1.0.5 (from 1.0.4)</h2>
+<ul>
+<li><strong>Know when someone reacts to your message.</strong> When someone reacts to one of <strong>your</strong> messages:</li>
+<li>in a browser, the <strong>chat's sound</strong> plays and a short note says <em>"Ed reacted 👍 to "Dinner at 6?""</em> (while Nomad Messages is open in a tab);</li>
+<li>in <strong>N-Messages 1.0.4</strong>, a notification, even when the app is closed (see the N-Messages directions).</li>
+<li><strong>Several reactions together are grouped:</strong> <em>"Ed and TJ reacted to your messages (❤️ 😂)"</em>.</li>
+<li><strong>Setting for each device, on to start:</strong> ⚙ › 📱 This device › <strong>🔔 Tell me when someone reacts to my messages</strong>. Untick it on a device (for example the kitchen computer) and that device stays quiet; your other devices still tell you.</li>
+<li>Not for: your own reactions, reactions on other people's messages, 🔕 muted chats, or the chat you're looking at. A reaction doesn't change the unread number.</li>
+<li>Ready for <strong>N-Messages 1.0.4</strong>, built separately with <code>n-messages-1.0.4.zip</code>.</li>
+<li>Nothing changes in your messages.</li>
+</ul>
+<h2>Changes in 1.0.4 (from 1.0.3)</h2>
+<ul>
+<li><strong>Reactions inside the message bubble:</strong> 👍 2 ❤️ 1 now sit inside the bubble, right under the words (or the picture's caption), on the same line as the time, instead of below the bubble. Many reactions wrap to a second line inside the bubble. A message with no reactions shows just the time, as before.</li>
+<li><strong>Your own reactions are tinted blue.</strong> Hover over one (or press and hold on a phone) to see who reacted; click or tap it to add or take off yours.</li>
+<li>The Simple view emoji limit still applies to reactions.</li>
+<li>Ready for <strong>N-Messages 1.0.3</strong>, built separately with <code>n-messages-1.0.3.zip</code>.</li>
+<li>Nothing changes in your messages or settings.</li>
+</ul>
+<h2>Changes in 1.0.3 (from 1.0.2)</h2>
+<ul>
+<li><strong>Simple view (for children):</strong> an Admin ticks <strong>Simple view</strong> beside a person in ⚙ › 👥 People (or in their Edit box). See <strong>"Simple view (for children)"</strong> below.</li>
+<li><strong>No Switch person or Sign out</strong> for them, and <strong>auto sign-out skips them</strong>, so they stay on their own device. In N-Messages they also can't switch or remove servers.</li>
+<li>They <strong>can't delete</strong> their own messages or pictures (an Admin still can).</li>
+<li><strong>Editing:</strong> only for <strong>15 minutes</strong> after sending (an Admin types any number of minutes; 0 = no editing). Everyone else can still edit at any time.</li>
+<li><strong>Emoji limit:</strong> up to <strong>20 emojis every 10 minutes</strong> to start (an Admin types both numbers, or unticks it). <strong>Reactions count too.</strong> When it's used up, the emoji picker, reactions and :shortcuts are greyed out, and extra emojis typed on the keyboard are taken out of the message (the rest is sent).</li>
+<li>All of this is checked on nomad1 too, not just hidden on screen.</li>
+<li><strong>📱 Devices</strong> (⚙ › 👥 People, Admins): nomad1 remembers every browser and phone that signs in, and whose it is. Change whose device it is, choose <strong>— ask on the device —</strong>, or <strong>Remove</strong> it. Devices not seen for 90 days are removed by themselves.</li>
+<li><strong>A child's device stays theirs:</strong> "Who's using this device?" shows only them (and signs them straight in if they need no PIN). <strong>🔒 Someone else…</strong> needs an Admin's PIN.</li>
+<li><strong>N-Messages 1.0.2</strong> is remembered even after it's reinstalled or its data is cleared.</li>
+<li>⚙ › 🔑 Sign-in › <strong>Ask for an Admin's PIN to choose any person on a new device or browser</strong> (off to start).</li>
+<li><strong>Tooltips:</strong> hover over a button or setting on a computer to see what it does.</li>
+<li>Two new ❓ Help topics: <strong>Simple view</strong> and <strong>Devices</strong>.</li>
+<li><strong>Backups</strong> now include Simple view, its limits and the devices list.</li>
+<li><strong>N-Messages:</strong> <strong>Sync now</strong> sends waiting messages right away.</li>
+<li>Ready for <strong>N-Messages 1.0.2</strong>, built separately with <code>n-messages-1.0.2.zip</code>.</li>
+<li>Nothing changes in your messages. Devices start being remembered the first time each one signs in after the update.</li>
+</ul>
+<h2>Changes in 1.0.2 (from 1.0.1)</h2>
+<ul>
+<li><strong>❓ Help</strong> (top bar, and <strong>❓ Help</strong> in your name menu):</li>
+<li><strong>📖 Help topics</strong> with a search box, built into the app so they <strong>work offline</strong>: conversations, messages, pictures, emojis, search, sounds and custom tones, PINs, Admins, N-Messages, unused people, message cleanup, backups.</li>
+<li>Small <strong>❓</strong> links beside the trickier settings (Unused people, Turn off PINs for everyone, Message cleanup, Backups, the sound settings, and the N-Messages server settings) open the right topic.</li>
+<li><strong>ℹ️ About</strong> (in ❓ Help and in your name menu) lists every version: <strong>the server</strong> (with its address and whether it's connected), <strong>this page</strong> (✓ matches the server, or "press Cmd+Shift+R" if not), <strong>N-Messages on this phone</strong> (in the app), and <strong>N-Messages on nomad1</strong> with its build date and size.</li>
+<li><strong>Custom tones</strong> (see <strong>Sounds and custom tones</strong> below):</li>
+<li><strong>🎵 My sounds:</strong> upload your own sounds (MP3, WAV, OGG or M4A, up to 1 MB each, up to 5 per person). They're <strong>kept on nomad1 with your profile</strong>, so they're on every device you sign in on. Rename or delete them in ⚙ › My profile.</li>
+<li><strong>Each device chooses its own default sound</strong> (⚙ › This device), and <strong>each chat can have its own sound on each device</strong> (the chat's ⓘ panel).</li>
+<li><strong>📱 Get N-Messages for everyone</strong>, once the app is built:</li>
+<li>⚙ › This device › <strong>Get the Android app</strong>: version, build date, size, <strong>⬇ Download</strong>, <strong>📝 Change log</strong>, and on computers a <strong>QR code</strong> to scan with the phone's camera. The QR code is made on nomad1, so it <strong>works with no internet</strong>; the phone just has to be on your Wi-Fi.</li>
+<li><strong>📱 Get N-Messages for Android</strong> in your name menu.</li>
+<li><strong>"Show the Get N-Messages box again"</strong> if you'd chosen Never ask again.</li>
+<li>The <strong>Get N-Messages</strong> pop-up on Android browsers now shows the version and a <strong>What's new</strong> link.</li>
+<li><strong>📝 Change log box:</strong> the 3 newest versions open, older ones folded under <strong>"Show older versions"</strong>. Also on <strong>http://nomad1:8580/android</strong>.</li>
+<li><strong>Backups</strong> now include everyone's <strong>My sounds</strong> (Restore puts them back).</li>
+<li>Ready for <strong>N-Messages 1.0.1</strong> (custom notification sounds), built separately with <code>n-messages-1.0.1.zip</code>.</li>
+<li>New folder <code>data/sounds/</code> (made by itself). Nothing changes in your messages.</li>
+</ul>
+<h2>Changes in 1.0.1 (from 1.0.0)</h2>
+<ul>
+<li><strong>Delete unused people</strong> (Admins, ⚙ › 👥 People › <strong>Unused people</strong>): ☑ <strong>Delete people who haven't used Nomad Messages in [365] days.</strong> It starts ticked with 365 days; you can choose 30 to 3650, or untick it. See <strong>"Unused people"</strong> below.</li>
+<li>⚙ › 👥 People has a <strong>Last used</strong> column ("Today", "3 days ago", "Mar 4, 2026", "Never"). Anyone within 30 days of the limit shows <strong>"Will be deleted in 12 days"</strong> in amber.</li>
+<li><strong>Because 1.0.0 didn't record when people last used it, everyone's Last used starts on the day you install 1.0.1.</strong> Nobody can be deleted this way until 365 days after that (or your chosen number).</li>
+<li><strong>Ready for N-Messages, the Android app</strong> (built separately with <code>n-messages-1.0.0.zip</code>):</li>
+<li><strong>http://nomad1:8580/android</strong> is the download page (with What's new), once the app has been built.</li>
+<li>New Admin tab <strong>⚙ › 📦 Android app</strong>: a <strong>server name</strong> (shown in the app when a phone keeps several servers) and <strong>Offer N-Messages to Android browsers</strong>.</li>
+<li>Android phones and tablets that open Nomad Messages in a <strong>browser</strong> see a <strong>Get N-Messages</strong> box (<strong>Not now</strong> asks again the next day, <strong>Never ask again</strong> stops it on that browser).</li>
+<li>A message sent twice (for example the phone retrying after Wi-Fi dropped) is only saved once.</li>
+<li>New folder <code>/opt/project-nomad/storage/nomad-messages/android</code> (made by itself) for the app's APK file. A hidden server ID is kept in <code>data/server.json</code> (not in backups), so the app never sends messages to a different Nomad Messages server by mistake.</li>
+<li>Nothing changes in your messages.</li>
+</ul>
+<h2>How to use it</h2>
+<h3>The screen</h3>
+<ul>
+<li><strong>Top bar:</strong> Nomad Messages · connection dot (green = connected, amber = connecting, red = "Offline – retrying") · <strong>👤 your name ▾</strong> · <strong>Import ▾</strong> (Admins only) · <strong>Export ▾</strong> · <strong>⚙</strong> Settings.</li>
+<li><strong>Left:</strong> your conversations, newest first. <strong>Bold</strong> with a green number means unread messages. 📌 pinned ones stay at the top, and 🔕 shows muted ones. The search box is at the top, and <strong>+ New</strong> starts a conversation.</li>
+<li><strong>Middle:</strong> the open conversation, with the message box at the bottom.</li>
+<li><strong>ⓘ</strong> (or click the conversation name) opens the details panel on the right.</li>
+<li><strong>Phones:</strong> one screen at a time. Tap a conversation to open it, and <strong>←</strong> goes back to the list.</li>
+<li>The browser tab shows the number of unread messages, for example <strong>(3) Nomad Messages</strong>.</li>
+</ul>
+<h3>Conversations</h3>
+<ul>
+<li><strong>Everyone:</strong> a group chat with every person in it. It's made by itself.</li>
+<li><strong>+ New › 👤 Direct message:</strong> pick one person. Only the two of you are in it.</li>
+<li><strong>+ New › 👥 Group chat:</strong> give it a name and an emoji, then tick the people. You're included.</li>
+<li><strong>Details panel (ⓘ):</strong></li>
+<li><strong>🔕 Mute on this device:</strong> no sound for this conversation on this device. The unread number still shows.</li>
+<li><strong>📌 Pin to the top</strong> (just for you).</li>
+<li><strong>Members:</strong> anyone in a group can <strong>+ Add</strong> people. Only the person who made the group, or an Admin, can <strong>Remove</strong> people.</li>
+<li>Groups can be renamed and given an emoji or a picture.</li>
+<li><strong>Pictures:</strong> every picture shared in the conversation. Click one to view it.</li>
+<li><strong>Search this conversation</strong>, <strong>Export</strong> it, <strong>Leave group</strong>, and <strong>Delete conversation</strong> (group: whoever made it or an Admin; direct message: Admins only).</li>
+</ul>
+<h3>Messages</h3>
+<ul>
+<li>Type in the box and press <strong>Enter</strong> to send. <strong>Shift+Enter</strong> starts a new line. (In ⚙ › This device you can switch to <strong>Ctrl/Cmd+Enter</strong> to send.)</li>
+<li>Links become clickable.</li>
+<li><strong>Hover over a message</strong> (computer) to get the quick bar: 👍 ❤️ 😂 😮 😢 🙏, <strong>➕</strong> for any emoji, <strong>↩ Reply</strong>, and <strong>⋯</strong> for more (Copy text, Edit, Delete). <strong>On a phone, press and hold</strong> a message for the same choices.</li>
+<li><strong>Reply:</strong> a strip of the original shows above your reply. Clicking it jumps to the original.</li>
+<li><strong>Edit</strong> your own message (it shows "edited"). Tip: pressing <strong>↑</strong> in an empty message box edits your last message. <strong>Esc</strong> cancels.</li>
+<li><strong>Delete</strong> your own message. It shows "Message deleted" for everyone. Admins can delete any message.</li>
+<li><strong>Reactions</strong> show inside the message bubble, under the words, beside the time, with a count (👍 2 ❤️ 1). Your own are tinted blue. Hover to see who reacted, and click one to add or take off yours.</li>
+<li><strong>Seen by:</strong> small round faces under a message show who has read up to there.</li>
+<li><strong>"Ed is typing…"</strong> shows above the message box.</li>
+<li>A message that's only 1 to 3 emojis shows big.</li>
+<li>Day lines (Today, Yesterday, Mon Nov 24…) and a red <strong>New messages</strong> line help you find your place. <strong>↓ New messages</strong> appears if new ones arrive while you're scrolled up.</li>
+<li><strong>Load earlier messages</strong> at the top shows older ones.</li>
+<li>What you've typed but not sent is kept as a draft for each conversation on that device.</li>
+</ul>
+<h3>Pictures</h3>
+<ul>
+<li><strong>🖼</strong> next to the message box picks pictures (on phones and tablets it also offers the camera). You can also <strong>drag</strong> pictures onto the conversation or <strong>paste</strong> one (Ctrl/Cmd+V).</li>
+<li>Up to <strong>6 pictures per message</strong>. They show in a strip above the box; ✕ removes one. Anything you type is sent as the caption.</li>
+<li>Pictures are <strong>shrunk before sending</strong> (longest side 1600 pixels), so they send fast and backups stay small.</li>
+<li><strong>Click a picture</strong> to see it whole. Use <strong>‹ ›</strong>, the arrow keys or a swipe to see others, <strong>⬇ Download</strong> to save it, and <strong>🗑 Delete</strong> (the sender or an Admin). <strong>Esc</strong> or <strong>✕ Close</strong> closes it.</li>
+<li>Some HEIC photos from an iPhone or Mac can't be opened by Firefox. Export them as JPEG first.</li>
+</ul>
+<h3>Emojis</h3>
+<ul>
+<li><strong>😊</strong> next to the message box opens the emoji picker. It's built into the app, so it works offline.</li>
+<li>Tabs: 🕘 Recently used, Smileys, People, Animals &amp; Nature, Food, Activities, Travel, Objects, Symbols, Flags.</li>
+<li><strong>Search</strong> by name, for example <em>dog</em>, <em>pizza</em> or <em>heart</em>.</li>
+<li><strong>✋ Skin tone</strong> (remembered for you on this device).</li>
+<li><strong>Typing shortcuts</strong> (⚙ › This device › Emoji shortcuts, on to start):</li>
+<li>Type <strong>:</strong> and at least 2 letters, for example <code>:piz</code>. A list pops up; use <strong>↑ ↓</strong> and <strong>Enter</strong> or <strong>Tab</strong> to insert 🍕.</li>
+<li>When you send, <code>:)</code> <code>:(</code> <code>:D</code> <code>;)</code> <code>:P</code> <code>&lt;3</code> and similar turn into 🙂 🙁 😄 😉 😛 ❤️.</li>
+</ul>
+<h3>Search</h3>
+<ul>
+<li>Type in the search box at the top of the list. It filters conversation names right away. Press <strong>Enter</strong> (or click <strong>Search messages for…</strong>) to search the words inside your messages.</li>
+<li>In the results, pick <strong>Anyone</strong> or one person to see only their messages. Admins can tick <strong>All conversations (Admin)</strong>.</li>
+<li>Click a result to open the conversation at that message (it flashes yellow).</li>
+</ul>
+<h3>Sounds and custom tones</h3>
+<ul>
+<li>A sound plays when a new message arrives in a conversation that isn't muted, unless you're looking at that conversation.</li>
+<li><strong>This device's default sound:</strong> ⚙ › This device › <strong>Sound</strong>: Soft Ping, Chime, Pop, Two-tone, Bubble, Bell, <strong>your own sounds (🎵)</strong>, or Off. <strong>▶ Preview</strong> plays it and <strong>■ Stop</strong> stops it. Each computer, tablet or browser keeps its own choice.</li>
+<li><strong>A sound for one chat on this device:</strong> open the chat's <strong>ⓘ</strong> panel › <strong>🔔 Sound for this chat on this device</strong>. It starts as <strong>Same as this device</strong>. Pick any sound (or Off), and ▶ plays it.</li>
+<li><strong>🎵 Add your own sound:</strong> ⚙ › This device › <strong>＋ Add my own sound…</strong> (or ⚙ › My profile › My sounds). Choose an MP3, WAV, OGG or M4A file (up to <strong>1 MB</strong>, so keep it short), give it a name and click <strong>Add</strong>. You can keep <strong>up to 5</strong>. Sounds longer than 10 seconds are cut off at 10 seconds when they play.</li>
+<li><strong>Your sounds are kept on nomad1 with your profile:</strong> sign in on another device and they're in its lists too, and N-Messages copies them to your phone. Only you can hear or use your own sounds. <strong>Rename</strong> or <strong>Delete</strong> them in ⚙ › My profile › My sounds. If you delete a sound a device or chat was using, it goes back to Soft Ping.</li>
+<li><strong>🔔 Tell me when someone reacts to my messages</strong> (⚙ › This device, on to start): when someone reacts to one of your messages, the chat's sound plays and a note says who reacted. Each device keeps its own choice.</li>
+<li><strong>Mute</strong> (🔕 in the ⓘ panel) still silences a chat on that device completely, reactions included.</li>
+<li>In a browser, sounds play only while Nomad Messages is open in a tab.</li>
+</ul>
+<h3>❓ Help and ℹ️ About</h3>
+<ul>
+<li><strong>❓</strong> in the top bar opens <strong>📖 Help topics</strong> (type in the search box to find one) and <strong>ℹ️ About</strong>. They work with no internet.</li>
+<li>Small <strong>❓</strong> links beside settings open the topic that explains that setting.</li>
+<li><strong>ℹ️ About</strong> shows the version of the server, this page, and N-Messages (on this phone and on nomad1), plus <strong>📝 Change log</strong> and the <strong>Get N-Messages</strong> button.</li>
+</ul>
+<h3>Get N-Messages (Android)</h3>
+<ul>
+<li>Anyone can get the app: ⚙ › This device › <strong>📱 Get the Android app</strong>, or your name menu › <strong>📱 Get N-Messages for Android</strong>, or open <strong>http://nomad1:8580/android</strong> on the phone.</li>
+<li>On a computer, a <strong>QR code</strong> shows. Point the phone's camera at it and tap the link. The phone must be on your home Wi-Fi.</li>
+</ul>
+<hr />
+<h2>Meshtastic (LoRa radio)</h2>
+<p>Set up in <strong>Step 10</strong>. Everything here is off until an Admin turns it on in ⚙ › 📡 Meshtastic.</p>
+<h3>How it fits together</h3>
+<ul>
+<li><strong>The base radio</strong> is plugged into nomad1 by USB. <strong>nomad-mesh-bridge</strong> passes it to Nomad Messages on port 4403.</li>
+<li><strong>Everyone else's radios</strong> (the T1000-Es) talk to the base radio over LoRa, hopping through other radios on the way (3 hops to start, set on each radio). Each person uses the <strong>Meshtastic app</strong> on their phone, connected to their radio by Bluetooth. They don't need Nomad Messages.</li>
+<li><strong>On Wi-Fi at home</strong>, people keep using Nomad Messages as usual; the radio is only an extra path. N-Messages on a phone still needs Wi-Fi to reach nomad1.</li>
+<li>The base radio's own Bluetooth stays on, so you can still manage it from the Meshtastic app.</li>
+</ul>
+<h3>Which chats go over the radio</h3>
+<table>
+<thead>
+<tr>
+<th>Chat</th>
+<th>Choices (⚙ › 📡 Meshtastic › Chats, or its ⓘ panel)</th>
+<th>Start</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everyone</td>
+<td>Keep on nomad1 only · a radio channel (0–7)</td>
+<td>Channel 0</td>
+</tr>
+<tr>
+<td>A group</td>
+<td>Keep on nomad1 only · a radio channel · Send to each member's own radio</td>
+<td>Keep on nomad1 only</td>
+</tr>
+<tr>
+<td>A direct message</td>
+<td>Yes, when one of you has a radio · Keep on nomad1 only</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>A radio channel:</strong> everyone with that channel on their radio sees it, as <code>Name: message</code>. One chat per channel. <strong>Channel 0</strong> is the radio's primary channel. If it's the public default (LongFast), strangers nearby can read and write in that chat; use a private channel on all your radios for family only.</li>
+<li><strong>Each member's own radio:</strong> the message goes to each member's linked radio as a direct message, as <code>[Group] Name: message</code>. Replies sent from a member's radio go to every other member's radio too (1.1.1), but not back to the radio they came from.</li>
+<li><strong>Direct messages</strong> go to the other person's linked radio as a direct message from the base radio, encrypted between the two radios (Meshtastic firmware 2.5 and newer).</li>
+</ul>
+<h3>Sending to the radio</h3>
+<ul>
+<li>A radio message holds about <strong>200 bytes</strong>, your name included (a plain letter is 1 byte, an emoji about 4). A chat that goes over the radio shows <strong>📡 Radio: 54/200</strong> under the message box. Longer messages go out as <code>(1/3) …</code>, <code>(2/3) …</code>, <code>(3/3) …</code>, about 4 seconds apart.</li>
+<li><strong>Pictures</strong> go as <code>[📷 picture]</code>. <strong>Edits, deletes and reactions</strong> stay on nomad1: a radio message can't be taken back.</li>
+<li><strong>Marks beside the time:</strong> 🕓📡 waiting for the radio · 📡 sent · ✓📡 delivered · ⚠️📡 not confirmed (hover for the reason; click to send it over the radio again) · 📡✕ stayed on nomad1 (Simple view).</li>
+<li>If the radio is unplugged or the bridge is stopped, messages wait (🕓📡) and go out when it's back, in order, even after Nomad Messages restarts.</li>
+<li><strong>Children</strong> (Simple view) see radio messages, but their own stay on nomad1 unless an Admin ticks <strong>Children (Simple view) can send over the radio</strong>.</li>
+</ul>
+<h3>Writing from a radio</h3>
+<ul>
+<li><strong>On a channel</strong> (in the Meshtastic app's channel chat): just type. It shows in the Nomad Messages chat linked to that channel, under the radio's person.</li>
+<li><strong>A direct message to the base radio:</strong></li>
+<li><code>@Mom on my way</code> goes to the direct message with Mom (it starts one if needed).</li>
+<li><code>#Camping fire at 8</code> goes to the Camping group (if that radio's person is in it).</li>
+<li>Anything else is a <strong>reply</strong>: it goes to the chat that last sent that radio a message, for 60 minutes (an Admin can change the minutes).</li>
+<li>In a group set to <strong>each member's own radio</strong>, the other members get it on their radios as <code>[Group] Name: …</code>; in a group linked to a channel, it goes out on that channel. In a direct message, the other person gets it on their radio.</li>
+<li>Otherwise it goes to a <strong>📡 (name)</strong> chat with the Admins, and the radio gets a short tip (at most twice a day).</li>
+<li>The 4-digit code from <strong>Link my radio</strong> links that radio to the person who asked for it.</li>
+</ul>
+<h3>Radios and people</h3>
+<ul>
+<li><strong>⚙ › 📡 Meshtastic › 📻 Radios</strong> lists every radio the base radio has heard: name, short name, ID (<code>!a1b2c3d4</code>), last heard, battery (🔌 = on power), hops, and (1.1.2) when it last sent its <strong>position</strong>.</li>
+<li><strong>This is:</strong> pick the person. Their radio's messages then show under their name and picture, and their direct messages (and groups set to "each member's own radio") reach it.</li>
+<li>A radio nobody matched becomes its own <strong>📡 person</strong> the first time it sends a message (for example "Far Away 📡"). It can't sign in, isn't on the sign-in screen or in ⚙ › 👥 People, and is never deleted as unused. You can message it like anyone else. <strong>＋ Make it a full person</strong> keeps it as a real person who can also sign in.</li>
+<li>Matching a 📡 person to someone later moves its messages and chats to them.</li>
+<li><strong>Each person:</strong> ⚙ › 👤 My profile › 📡 My radio: <strong>Link my radio</strong>, <strong>Unlink</strong>, and <strong>Send my chats to my radio too</strong> (on to start).</li>
+</ul>
+<h3>Privacy</h3>
+<ul>
+<li>Everything on a radio channel can be read by anyone with that channel's key. The public default channel's key is known to everyone.</li>
+<li>Direct messages between radios are encrypted for that radio only (firmware 2.5 and newer). That includes group messages sent to <strong>each member's own radio</strong>, and replies passed on to the other members (1.1.1): each copy is encrypted for one radio.</li>
+<li><strong>On nomad1</strong>, every message is saved like any other (and in backups). Admins can read every conversation unless <strong>Admins can read all conversations</strong> is turned off (see <strong>Who sees what</strong>).</li>
+<li><strong>Radio positions</strong> (1.1.2) stay on nomad1. Only an app with the shared key (Nomad Navigator) can read them, and only after an Admin ticks <strong>Share radio positions with Nomad Navigator</strong>. Positions sent on a channel can be read by anyone with that channel's key, the same as messages.</li>
+<li><strong>The bridge</strong> (1.0.1 and newer) only lets Docker apps on nomad1 use the base radio, so another computer on your network can't connect to it and read or send radio messages.</li>
+</ul>
+<h2>PINs and signing in</h2>
+<h3>Each person's PIN</h3>
+<ul>
+<li>A PIN is <strong>4 to 8 digits</strong>. nomad1 keeps PINs only in scrambled form, so nobody can read them, not even an Admin.</li>
+<li><strong>5 wrong PINs</strong> lock that name for 1 minute.</li>
+<li><strong>Change my PIN:</strong> ⚙ › My profile › <strong>Change my PIN</strong> (or 👤 name ▾ › Change PIN / No PIN).</li>
+<li><strong>Forgot your PIN:</strong> an Admin clicks <strong>Reset PIN</strong> in ⚙ › People and gives you a temporary PIN. You choose your own right after signing in with it.</li>
+</ul>
+<h3>"No PIN for this person" (per person)</h3>
+<ul>
+<li>In <strong>⚙ › People</strong> (Admins) there is a <strong>No PIN</strong> checkbox for every person. Ticked means tapping their name signs them straight in.</li>
+<li>Each person can also tick <strong>No PIN for me</strong> in ⚙ › My profile. That needs their current PIN. Unticking it asks them to choose a new PIN.</li>
+</ul>
+<h3>"Turn off PINs for everyone" (Admins)</h3>
+<p>In <strong>⚙ › 🔑 Sign-in</strong>:
+- <strong>Turn off PINs for everyone:</strong> nobody is asked for a PIN, whatever their own No PIN box says. You confirm a warning and type your Admin PIN to turn it on.
+- <strong>Keep the Admin PIN on</strong> appears under it <strong>once it's turned on</strong>, and starts ticked:
+  - <strong>Ticked:</strong> everyone else signs in by tapping their name, and <strong>Admins still type their PIN</strong>. The sign-in screen shows 🔒 beside Admin names.
+  - <strong>Unticked:</strong> Admins sign in without a PIN too. You confirm a warning and type your Admin PIN. Anyone on your network could then sign in as an Admin and read every conversation.
+- While PINs are off for everyone, each person's own No PIN box is greyed out.
+- <strong>Turning it back off</strong> brings back each person's own setting. Anyone who never set a PIN chooses one at their next sign-in.</p>
+<h3>Other sign-in settings (Admins)</h3>
+<ul>
+<li><strong>Auto sign-out:</strong> Never (to start), or after 15 minutes, 1 hour or 4 hours with no activity, on every device. Children in Simple view are never signed out this way.</li>
+<li><strong>Ask for an Admin's PIN to choose any person on a new device or browser</strong> (off to start). See <strong>Devices</strong> below.</li>
+<li><strong>Admins can read all conversations</strong> (on to start). See <strong>Who sees what</strong> below.</li>
+<li><strong>Switch person / Sign out:</strong> click your name button (top right). Not shown for children in Simple view.</li>
+</ul>
+<h2>Who sees what</h2>
+<ul>
+<li><strong>Members</strong> see only the conversations they are in.</li>
+<li><strong>Admins (⭐)</strong>: it depends on the setting <strong>⚙ › 🔑 Sign-in › Admins can read all conversations</strong>:</li>
+<li><strong>On (to start): Admins see every conversation.</strong> Their list has an extra section, <strong>⭐ All conversations (Admin)</strong>, with every direct message and group they're not in. Opening one shows a grey bar: <strong>"Viewing as Admin — read-only."</strong> Admins can't send or react there, and they don't show in "Seen by" or mark messages as read. They can still delete a message or picture. The sign-in screen and ℹ️ About say <strong>"Admins can read all conversations on this server."</strong></li>
+<li><strong>Off: Admins see only the conversations they are in, like everyone else.</strong> Direct messages and groups they aren't in don't show at all: no ⭐ All conversations section, nothing in search (the <strong>All conversations (Admin)</strong> box is gone), and they can't be opened, exported, renamed or deleted by an Admin, or chosen in ⚙ › 📡 Meshtastic. The sign-in screen and ℹ️ About say <strong>"🔒 Admins can't open chats they aren't in. Only the people in a chat can read it."</strong></li>
+<li><strong>Changing it</strong> (either way) shows a warning and asks for your Admin PIN. Turning it back <strong>on</strong> shows everything again; nothing is deleted. The change is written in the app's log.</li>
+<li><strong>It is not encryption.</strong> The messages are still saved on nomad1 and in the backup files, so anyone who can log in to nomad1 itself (SSH), or has a backup file, can still read them. Exports by an Admin (<strong>Export ▾ › Full backup</strong>) still contain everything. Keep nomad1's password and your backup files safe.</li>
+<li>The 📡 (name) radio inbox chats always include the Admins, so Admins see those either way.</li>
+<li>To take part in a conversation, someone in it adds them.</li>
+<li><strong>Admins</strong> also manage people and PINs (⚙ › People), sign-in settings, message cleanup and backups. There is always at least one Admin.</li>
+<li><strong>Deleting a person</strong> (⚙ › People › Delete) asks whether to <strong>keep their old messages</strong> (shown as "Name (former member)") or <strong>delete their messages and pictures too</strong> (which also deletes their direct message conversations).</li>
+</ul>
+<h2>Simple view (for children)</h2>
+<p>Turn it on with the <strong>Simple view</strong> checkbox beside a person in <strong>⚙ › 👥 People</strong> (or ⚙ › 👥 People › Edit). It's saved on nomad1, so it applies on <strong>every device</strong> that person uses. Admins can't be in Simple view. Hover over the checkbox (or tap its ❓) to see what it does.</p>
+<p><strong>What changes for them:</strong>
+- <strong>No 🔄 Switch person or 🚪 Sign out</strong> in their name menu, and <strong>auto sign-out never signs them out</strong>. In N-Messages, ⚙ › This device has no <strong>Server › Switch…</strong>, <strong>When switching servers</strong> or <strong>Remove from this phone</strong>.
+- <strong>No 🗑 Delete</strong> on their own messages or pictures. An Admin can still delete anything.
+- <strong>Editing:</strong> ✏️ Edit shows only for the minutes the Admin set. The message menu says <em>"⏱ You can edit this for 12 more min"</em>, then <em>"Too late to edit (15 minutes)"</em>.
+- <strong>Emojis:</strong> the emoji picker shows <em>"🙂 12 of 20 left"</em>. Reactions count too (each one added is 1; taking one off doesn't give it back). When none are left:
+  - the picker says <em>"🚫 No more emojis for 4 minutes."</em> and is greyed out, the 👍 ❤️ 😂 reaction buttons are greyed out, and <code>:</code> shortcuts and <code>:)</code> don't turn into emojis;
+  - emojis typed on the keyboard (or pasted) that go over the limit are <strong>taken out</strong>, and the rest of the message is sent, with a note: <em>"2 emojis were taken out — you can send more in 4 minutes."</em> If nothing would be left, the message stays in the box.
+- Everything else works as usual: new chats and groups, pictures, search, export, sounds, ❓ Help.
+- nomad1 checks all of this too, so a browser can't get around it. N-Messages checks offline as well; anything over the limit is taken out (or refused) when the phone syncs, with a notice.</p>
+<p><strong>The limits</strong> (⚙ › 👥 People › <strong>Simple view (for children)</strong>, for everyone in Simple view):
+- <strong>Children can edit a message for [15] minutes after sending it.</strong> Type 0 to 10080 (one week); <strong>0 = no editing</strong>.
+- <strong>☑ Children can send up to [20] emojis every [10] minutes.</strong> Type 0 to 1000 emojis and 1 to 1440 minutes; untick for no limit. The count frees up as older emojis pass the time.
+- Click <strong>Save</strong>.</p>
+<h2>Devices (Admins)</h2>
+<p><strong>⚙ › 👥 People › 📱 Devices</strong> lists every browser and phone that has signed in: its name (for example <em>💻 Firefox on Mac</em> or <em>📱 Google Pixel 7 · N-Messages</em>), whether it's signed in, when it was last seen, and <strong>whose device</strong> it is.
+- <strong>Whose device:</strong> pick a person, or <strong>— ask on the device —</strong>. Whoever is signed in there is signed out, and the device shows "Who's using this device?" (with only that person if they're in Simple view).
+- <strong>Remove</strong> forgets the device (and signs it out).
+- <strong>A child's device</strong> (the person is in Simple view) shows only that child on "Who's using this device?", and signs them straight back in if they need no PIN. <strong>🔒 Someone else…</strong> shows everyone, but signing in as someone else needs <strong>an Admin's PIN</strong> (an Admin can also just type their own PIN when signing in as themselves).
+- <strong>How devices are recognized:</strong> N-Messages by Android's ID for the app, which stays the same after reinstalling or clearing its data (it changes only after a factory reset). A browser by a code kept in the browser: clearing the browser's data, or a private tab, counts as a new device.
+- <strong>⚙ › 🔑 Sign-in › Ask for an Admin's PIN to choose any person on a new device or browser</strong> (off to start): a device nomad1 hasn't seen needs an Admin's PIN before anyone signs in. Devices already used keep working.
+- Devices not seen for <strong>90 days</strong> are removed by themselves (checked every night).</p>
+<h2>Unused people (Admins)</h2>
+<p><strong>⚙ › 👥 People › Unused people</strong>, for everyone on this server:
+- <strong>☑ Delete people who haven't used Nomad Messages in [365] days.</strong> Change the number (30 to 3650) and click <strong>Save</strong>. If the new number would delete someone tonight, it asks first: <em>"Saving 90 days will delete 2 people tonight: TJ, Grandpa. Their messages stay for everyone else."</em>
+- <strong>What counts as using it:</strong> signing in, opening Nomad Messages in a browser or opening N-Messages, sending a message, reacting, reading a conversation, or replying from a notification. <strong>N-Messages checking for messages in the background does not count</strong>, so a phone left signed in doesn't keep someone forever.
+- <strong>Admins are never deleted this way</strong>, so there's always someone to manage the server.
+- <strong>Their messages stay for everyone else:</strong> group chats and Everyone keep their messages, and direct messages with them stay for the other person. They show as "TJ (former member)". It's the same as ⚙ › People › Delete with <strong>Keep their old messages</strong>.
+- The person can't sign in anymore, and N-Messages on their own phone removes its copy the next time it connects. Their profile picture is deleted.
+- <strong>When:</strong> every night at about 3 AM, right after the nightly backup (so that backup still has them). Only a restore from backup can undo it.
+- <strong>Warning to Admins:</strong> from 7 days before, when an Admin signs in (once a day) a box says <em>"TJ will be deleted in 5 days for not using Nomad Messages. Their messages stay for everyone else."</em> with <strong>OK</strong> and <strong>Keep TJ</strong>. <strong>Keep TJ</strong> resets TJ's Last used date to today.
+- People who never sign in are counted from the day they were added.</p>
+<h2>Web only (no Android app)</h2>
+<p>You don't have to build N-Messages. Without it, Nomad Messages works fully in any browser (computers, phones and tablets), and nothing mentions Android: no Get N-Messages box or menu item, no Android row in About, no 📦 Android app tab, no Android Help topic, and http://nomad1:8580/android says "Not found". If you build N-Messages later, all of it appears by itself. (The empty folder <code>/opt/project-nomad/storage/nomad-messages/android</code> is still made; it's where the app goes.)</p>
+<h2>N-Messages (Android app)</h2>
+<p>N-Messages is Nomad Messages on Android phones and tablets, with notifications when the app is closed, Reply and Mark as read on the notification, and everything kept on the phone so it works away from home. It's built on nomad1 with the N-Checklist builder; see <strong>N-Messages - Install Directions.html</strong> in <code>n-messages-1.0.4.zip</code>. Install this server update (1.1.2) first. <strong>N-Messages 1.0.6</strong> fixes the app checking nomad1 many times a second after anyone typed; 1.0.5 fixed reaction notifications disappearing; 1.0.4 notifies you when someone reacts to your message; 1.0.3 showed reactions inside the bubble; 1.0.2 added Simple view and is remembered by nomad1 even after it's reinstalled. <strong>N-Messages 1.0.1</strong> adds custom notification sounds: N-Messages sounds, your 🎵 My sounds from nomad1, any sound on the phone or an audio file, Silent or Vibrate only, per phone and per chat.</p>
+<h2>Message cleanup (Admins)</h2>
+<p><strong>⚙ › 🧹 Message cleanup</strong> deletes old messages and pictures automatically, for everyone, to save space.
+- <strong>Delete messages older than:</strong> Never (to start), 30 days, 90 days, 6 months, 1 year or 2 years.
+- <strong>Delete pictures older than:</strong> the same choices. The message text stays, with a small "Picture removed (older than 90 days)" note.
+- <strong>Keep pinned conversations:</strong> conversations anyone has 📌 pinned are never cleaned up.
+- It shows the space used now, for example <em>Messages 4.2 MB · Pictures 610 MB</em>.
+- <strong>Save…</strong> first tells you exactly what will happen, for example <em>"This will delete 1,204 messages and 318 pictures that are old enough right now, for everyone."</em> A backup is made before anything is deleted.
+- After that it runs <strong>every night at about 3 AM</strong>, right after the nightly backup.</p>
+<hr />
+<h2>Import / Export / Backup / Restore</h2>
+<h3>Export ▾ (top bar)</h3>
+<ul>
+<li><strong>Export conversation as a web page (.zip):</strong> the open conversation as <code>conversation.html</code> with a <code>pictures</code> folder. Unzip it and double-click the HTML file. Members can export only conversations they're in, and Admins can export any.</li>
+<li><strong>Export conversation as text (.txt):</strong> just the words, with names and times.</li>
+<li><strong>(Admins) Export Full Backup (.zip)…:</strong> everything (see below). It first shows the <strong>What's in this backup</strong> box, then <strong>⬇ Download Backup</strong> saves it to this computer. Copy it off nomad1 now and then (USB stick, another computer).</li>
+</ul>
+<h3>Import ▾ (top bar, Admins)</h3>
+<ul>
+<li><strong>Restore Full Backup file…:</strong> choose a <code>nomad-messages-backup-….zip</code>. A box says exactly what will happen: <em>"This will REPLACE all people, conversations, messages and pictures for everyone with the backup from Nov 29, 2026 9:14 PM (5 people, 12 conversations, 3,410 messages, 210 pictures). A safety backup of your current data is made first."</em> Click <strong>Restore</strong> or <strong>Cancel</strong>. Afterwards <strong>everyone signs in again</strong>.</li>
+<li><strong>Restore from a backup on nomad1…:</strong> the same as ⚙ › Backups › Restore from Backup.</li>
+</ul>
+<h3>The "What's in this backup" box</h3>
+<p><strong>💾 Back Up Now</strong> and <strong>Export Full Backup</strong> show this box first. Nothing is saved until you click its button.
+- <strong>Included:</strong> people (with colors, Admin setting, Simple view, scrambled PINs, PIN settings and their own 🎵 sounds), the devices list, conversations and members, messages with replies, reactions and who read what, all pictures (plus profile and group pictures), and settings.
+- <strong>Not included:</strong> who is signed in on which device, each device's own sound and mute choices, and earlier backups.
+- <strong>Size</strong>, and <strong>where it goes</strong>. For Back Up Now it says how many backups are kept and, if you already have that many, which oldest one will be deleted to make room.
+- <strong>Backups contain every message and picture. Keep backup files private.</strong></p>
+<h3>Automatic backups (⚙ › 💾 Backups, Admins)</h3>
+<ul>
+<li>Saved on nomad1 <strong>every night</strong> (if anything changed), <strong>before every restore</strong>, and <strong>before a message-cleanup change</strong>. <strong>💾 Back Up Now</strong> makes one right away.</li>
+<li><strong>Backups to keep: 5</strong> to start (1 to 50). The oldest are deleted first. The total size is shown.</li>
+<li><strong>↺ Restore from Backup…:</strong>
+  1. Pick a backup (date, reason, how many people, conversations and messages, size).
+  2. Click <strong>Next…</strong>, read the summary, then click <strong>Restore</strong>.</li>
+<li>A safety backup of your current data is made first.</li>
+<li>The backup you chose isn't deleted during cleanup.</li>
+<li><strong>Download</strong> beside each backup saves it to your computer.</li>
+</ul>
+<hr />
+<h2>Your data is safe on rebuild</h2>
+<p>Everything is stored in <code>/opt/project-nomad/storage/nomad-messages</code>:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>data/messages.json   people (scrambled PINs), conversations, messages, reactions, settings
+data/pictures/       pictures (each one full size plus a small thumbnail)
+data/sessions.json   which browsers and phones are signed in (not in backups)
+data/server.json     this server's hidden ID, used by N-Messages (not in backups)
+data/mesh-positions.json  the radios' latest positions and 3-day trails (1.1.2, not in backups)
+                     (radio settings, radio matches and messages waiting for the radio are in messages.json)
+data/sounds/         everyone's own sounds (My sounds)
+android/             the N-Messages app (APK) and its change log, offered at /android
+backups/             automatic and manual backups (.zip)
+</code></pre></div>
+<p>The program lives inside the image (<code>/srv/nomad-messages</code>), never in this folder. Rebuilding or installing a new version never touches your data. Saves are written to a temporary file first and then swapped in, so a power cut can't leave a half-written file. A file that can't be read is kept as <code>messages.json.broken-&lt;date&gt;</code>.</p>
+<p>Backup file names use UTC time (7 hours ahead of Arizona). The app itself shows your local time. The nightly jobs use the time zone of the Admin's browser.</p>
+<h2>Limits to know</h2>
+<ul>
+<li>Live messaging works for devices that can reach nomad1 (your network).</li>
+<li>In a browser, sounds and the unread number work only while Nomad Messages is open in a tab. For notifications with the app closed, use <strong>N-Messages</strong> on Android.</li>
+<li>If Wi-Fi drops, the dot turns red and the app keeps retrying. A message that couldn't be sent stays in the box so you can press Send again.</li>
+<li><strong>Meshtastic:</strong> one base radio. About 200 bytes per radio message; pictures, edits, deletes and reactions don't go over the radio. LoRa is slow and shared with everyone nearby, so keep radio chats short. Only one program at a time can use the bridge's port 4403. The bridge (1.0.1) refuses other computers on the network unless you add them with <code>ALLOW=</code>; a computer you allow pushes Nomad Messages off until it reconnects (within a few minutes).</li>
+</ul>
+<h2>Updating later (when a new version comes)</h2>
+<p>Don't run these now. They show the pattern for a future version: replace <strong>X.Y.Z</strong> with the new version number from its zip. The new version's own directions will have the exact commands.</p>
+<p>Mac tab:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>cd ~/Downloads &amp;&amp; rm -rf nm-new &amp;&amp; unzip -q nomad-messages-X.Y.Z.zip -d nm-new
+scp -r nm-new/nomad-messages admin1@nomad1:~/
+</code></pre></div>
+<p>SSH tab:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>cd ~/nomad-messages &amp;&amp; sudo docker build -t local/nomad-messages:X.Y.Z .
+</code></pre></div>
+<p>Then edit <strong>Nomad Messages</strong> in Nomad, change the Docker Image to <code>local/nomad-messages:X.Y.Z</code>, then save and restart. Press <strong>Cmd+Shift+R</strong> in the browser.</p>
+<p><strong>nomad-mesh-bridge</strong> only needs updating when its own version changes (the zip's directions say so). Then, in the SSH tab, replace <strong>A.B.C</strong> with its new version:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>cd ~/nomad-messages/mesh-bridge &amp;&amp; sudo docker build -t local/nomad-mesh-bridge:A.B.C .
+RADIO=/dev/serial/by-id/$(ls /dev/serial/by-id/ | head -1); echo $RADIO
+sudo docker rm -f nomad-mesh-bridge
+sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped --device $RADIO:/dev/meshradio -p 4403:4403 local/nomad-mesh-bridge:A.B.C
+</code></pre></div>
+<p>Nomad Messages reconnects to the radio by itself.</p>
+<h2>Cleaning up old versions</h2>
+<p>After an update works, remove the old version so it doesn't take up space. Your messages, people, settings, backups and the signing key are never touched.</p>
+<p><strong>All apps at once (recommended):</strong> use <strong>Nomad Cleanup</strong> (<code>nomad-cleanup-1.0.2.zip</code>, with its own Install Directions). In the SSH tab, <code>sudo sh ~/nomad-cleanup.sh</code> shows what it would remove, and <code>sudo sh ~/nomad-cleanup.sh --delete</code> removes it after you type <code>yes</code>. It keeps the newest version of every app, anything a container uses, and the Android builder.</p>
+<p><strong>Just Nomad Messages, by hand (SSH tab):</strong></p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker ps --format '{{.Image}}   {{.Status}}' | grep nomad-messages
+sudo docker images local/nomad-messages
+</code></pre></div>
+<p>The first line must show the newest version (<code>Up</code>). Then remove each older version listed, for example:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/nomad-messages:1.0.2 local/nomad-messages:1.0.3 local/nomad-messages:1.0.4 local/nomad-messages:1.0.5 local/nomad-messages:1.0.6 local/nomad-messages:1.0.7 local/nomad-messages:1.1.0 local/nomad-messages:1.1.1
+sudo docker image prune -f
+</code></pre></div>
+<p><code>No such image</code> for a version you never built is fine. Don't use <code>docker system prune -a</code>: it would also remove <code>local/checklist-android-builder:1.0</code> and stopped apps' images.</p>
+<p><strong>nomad-mesh-bridge:</strong> Nomad Cleanup keeps it while it's running (a container uses it). After the bridge update to 1.0.1 (Step 10i), check the running bridge is 1.0.1, then remove 1.0.0:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker ps --filter name=nomad-mesh-bridge --format '{{.Image}}   {{.Status}}'
+sudo docker rmi local/nomad-mesh-bridge:1.0.0
+</code></pre></div>
+<p>The first line must show <code>local/nomad-mesh-bridge:1.0.1   Up …</code>. <code>No such image</code> means it's already gone.</p>
+<p><strong>No longer using a radio:</strong> turn it off in ⚙ › 📡 Meshtastic (untick <strong>Use a Meshtastic radio</strong>, Save), then in the SSH tab:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker rm -f nomad-mesh-bridge
+sudo docker rmi local/nomad-mesh-bridge:1.0.1 local/nomad-mesh-bridge:1.0.0
+</code></pre></div>
+<p>Radio messages already in your chats stay.</p>
+<p><strong>On the Mac (Mac tab):</strong> delete the older <code>nomad-messages-*.zip</code> files and the unzipped <code>nm1…</code> folders in Downloads; keep the newest zip.</p>
+<h2>Troubleshooting (SSH tab)</h2>
+<p>Check that the app is running:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker ps --filter ancestor=local/nomad-messages:1.1.2
+</code></pre></div>
+<p>Read its log. A good start shows <code>Nomad Messages 1.1.2 listening on port 8580 (data in /app)</code>. With the radio on, it also shows <code>Meshtastic: connected to …</code>.</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo docker logs $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2)
+</code></pre></div>
+<p>See what's saved:</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code class="language-bash">sudo ls -l /opt/project-nomad/storage/nomad-messages/data /opt/project-nomad/storage/nomad-messages/backups
+</code></pre></div>
+<ul>
+<li><strong>List the people:</strong>
+  <code>bash
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2) python3 /srv/nomad-messages/server.py list-people</code></li>
+<li><strong>Every Admin forgot their PIN</strong> (or someone needs a reset and no Admin is around): this sets a temporary PIN while the app is running. Put the person's name in the quotes and the temporary PIN after it. It takes up to 5 seconds. They choose a new PIN when they sign in.
+  <code>bash
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2) python3 /srv/nomad-messages/server.py reset-pin "Mom" 2468</code></li>
+<li><strong>N-Messages (phone or Mac) stops responding to clicks or taps on the chat list, + New or the name button:</strong> that was the typing-counter problem fixed in 1.0.7. Install 1.0.7 and update N-Messages (Android 1.0.6, Mac 1.0.1). Until then, restarting Nomad Messages helps until the next person types:
+  <code>bash
+  ID=$(sudo docker ps --format '{{.ID}} {{.Image}}' | awk '/nomad-messages/{print $1}')
+  sudo docker restart $ID</code></li>
+<li><strong>The dot stays red ("Offline – retrying"):</strong> the app isn't running, or this device can't reach nomad1.</li>
+<li><strong>No note when someone reacts:</strong> check ⚙ › This device › 🔔 Tell me when someone reacts to my messages is ticked on that device, the chat isn't 🔕 muted, and the reaction is on <strong>your</strong> message.</li>
+<li><strong>📡 Meshtastic says 🔴 Not connected: nothing is listening on 172.…:4403:</strong> the bridge isn't running. Check it, and read its log:
+  <code>bash
+  sudo docker ps -a --filter name=nomad-mesh-bridge --format '{{.Names}}  {{.Status}}'
+  sudo docker logs --tail 20 nomad-mesh-bridge</code></li>
+<li><code>radio not found … exiting</code> (and Status <code>Restarting</code>): the radio is unplugged, or it came back under another name. Plug it in and check <code>ls -l /dev/serial/by-id/</code>. If the name changed, start the bridge again (10b and 10d, after <code>sudo docker rm -f nomad-mesh-bridge</code>).</li>
+<li><code>No such container</code>: do Step 10d.</li>
+<li><strong>🔴 Not connected: … didn't answer</strong> (or a timeout): something else is on port 4403, or the address isn't <code>auto</code>. Set <strong>Address</strong> to <code>auto</code> and <strong>Port</strong> to <code>4403</code> and Save. To check from nomad1: <code>sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2) python3 -c "import socket;socket.create_connection(('172.17.0.1',4403),3);print('ok')"</code>.</li>
+<li><strong>Connected, but nothing comes in from the other radios:</strong> all radios must have the same <strong>region</strong>, <strong>LoRa preset</strong> and <strong>channel</strong> (name and key) as the base radio. In the Meshtastic app on a T1000-E phone, check the base radio shows in the node list. In ⚙ › 📡 Meshtastic › 💬 Chats, check that channel is linked to a chat.</li>
+<li><strong>The bridge log keeps saying <code>connected</code> and <code>disconnected</code>:</strong> another program you allowed with <code>ALLOW=</code> (for example the Meshtastic app on a computer) is using the bridge. Only one program can use it at a time. Disconnect the other one.</li>
+<li><strong>The bridge log says <code>refused 192.168.…</code>:</strong> a computer on your network tried to use the base radio, and the bridge turned it away (1.0.1). That's expected. To allow a computer you trust, see <strong>10d</strong> (<code>ALLOW=</code>).</li>
+<li><strong>The bridge log says <code>refused</code> with the address of Nomad Messages itself</strong> (Meshtastic stays 🔴 and the log shows <code>refused 10.…</code> or <code>refused 192.168.…</code> every minute): your Docker uses other addresses than <code>172.16–31.x.x</code>. Find Nomad Messages' address, then start the bridge again with it in <code>ALLOW=</code>:
+  <code>bash
+  sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2)</code>
+  Use the address shown (for example <code>ALLOW=10.0.5.3</code>) in the <code>docker run</code> line in 10d.</li>
+<li><strong>Admins can't find a conversation:</strong> check ⚙ › 🔑 Sign-in › <strong>Admins can read all conversations</strong>. When it's off, Admins only see chats they are in. The sign-in screen and ℹ️ About say which way it is set.</li>
+<li><strong>The base radio is plugged in but <code>ls /dev/serial/by-id/</code> shows nothing:</strong> try a different USB cable (charge-only cables have no data wires) or another USB port, and check <code>sudo dmesg | tail</code>. In the Meshtastic app, check <strong>Settings › Device › Serial</strong> is on for the base radio.</li>
+<li><strong>⚠️📡 on messages to one person:</strong> their radio wasn't heard (out of range, off, or no route). Hover for the reason; click the mark to send it over the radio again. ⚙ › 📡 Meshtastic › 📻 Radios shows when each radio was last heard and how many hops away.</li>
+<li><strong>A radio's message landed in the wrong chat:</strong> a plain reply goes to the chat that last messaged that radio. Start with <code>@Name</code> or <code>#Group</code> to choose.</li>
+<li><strong>No sound:</strong> click anywhere on the page once, check ⚙ › This device › sound isn't <strong>Off</strong>, check the chat's ⓘ panel sound isn't <strong>Off</strong>, and check the conversation isn't 🔕 muted.</li>
+<li><strong>"That sound is bigger than 1 MB":</strong> use a shorter sound, or save it as MP3 at a lower quality.</li>
+<li><strong>About says "This page 1.0.1 – press Cmd+Shift+R":</strong> the browser kept the old page. Press <strong>Cmd+Shift+R</strong> (Mac) or <strong>Ctrl+Shift+R</strong> (Windows).</li>
+<li><strong>A child is stuck on their device / someone else needs to use it:</strong> an Admin opens ⚙ › 👥 People › 📱 Devices on any device and changes <strong>Whose device</strong> (or picks <strong>— ask on the device —</strong>). Or, on that device, tap <strong>🔒 Someone else…</strong> and type an Admin's PIN.</li>
+<li><strong>"That's not an Admin's PIN":</strong> type the PIN of any Admin (5 wrong tries wait 1 minute).</li>
+<li><strong>"Update N-Messages to sign in":</strong> "Ask for an Admin's PIN… on a new device" is on, and the phone has N-Messages older than 1.0.2. Update the app, or turn the setting off for a moment.</li>
+<li><strong>A child's emoji or edit limit seems wrong:</strong> check ⚙ › 👥 People › Simple view (for children), then click Save.</li>
+<li><strong>Picture won't add:</strong> use JPG, PNG, GIF or WebP. Export HEIC photos as JPEG first.</li>
+<li><strong>Restore by hand</strong> (only if the app won't start): stop Nomad Messages in Nomad, then unpack a backup. Replace the file name with one from the <code>ls</code> list above.
+  <code>bash
+  cd /opt/project-nomad/storage/nomad-messages
+  sudo mv data data-old
+  sudo mkdir data
+  sudo python3 -c "import zipfile; zipfile.ZipFile('backups/nomad-messages-backup-2026-11-30_10-00-00-nightly.zip').extractall('data')"
+  sudo rm -f data/info.json</code>
+  Start Nomad Messages again. Everyone signs in again. When it works, you can remove <code>data-old</code> with <code>sudo rm -rf data-old</code>.</li>
+<li><strong>Port already in use:</strong> another app is on 8580. Stop it, or use another port in the Nomad form and in the Dockerfile (<code>PORT=</code>), and rebuild.</li>
+</ul>
+<script>
+function cp(b){const t=b.parentNode.querySelector('code').innerText.replace(/\n$/,'');
+const ok=()=>{b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent='Copy';b.classList.remove('done')},1500)};
+if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok)}else{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok()}}
+</script></body></html>

@@ -1,0 +1,29 @@
+# ---- Nomad Messages: never commit these ----
+# Release zips and unzipped copies
+*.zip
+nm[0-9]*/
+nm-new/
+# Data from a test run (the real data lives in /opt/project-nomad/storage/nomad-messages on nomad1)
+data/
+backups/
+android/
+*.apk
+# Signing keys, certificates and secrets
+*.jks
+*.keystore
+keystore/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+.env
+.env.*
+# Python and editor leftovers
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~

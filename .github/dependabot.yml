@@ -1,0 +1,8 @@
+# Keeps the GitHub Actions used by checks.yml up to date (opens a pull request when there's a newer version).
+# Nomad Messages itself has no Python or JavaScript packages to watch.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
