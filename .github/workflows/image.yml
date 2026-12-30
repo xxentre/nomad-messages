@@ -1,0 +1,117 @@
+# Builds the ready-made images and publishes them to GitHub Packages (ghcr.io):
+#   ghcr.io/<owner>/nomad-messages:X.Y.Z     (and :latest)
+#   ghcr.io/<owner>/nomad-mesh-bridge:A.B.C  (and :latest; the bridge's own version)
+# Runs by itself when a release is published, or by hand: Actions › image › Run workflow.
+# It always builds the code of the tag vX.Y.Z, never anything else.
+name: image
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, like 1.2.1 (the tag v1.2.1 must exist)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IN_VERSION: ${{ github.event.inputs.version }}
+      IN_TAG: ${{ github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+      OWNER: ${{ github.repository_owner }}
+      REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - name: Work out the version
+        run: |
+          if [ -n "$IN_TAG" ]; then v="${IN_TAG#v}"; else v="$IN_VERSION"; fi
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Not a version like 1.2.3: $v"; exit 1; }
+          owner=$(echo "$OWNER" | tr 'A-Z' 'a-z')
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "APP_IMAGE=ghcr.io/$owner/nomad-messages" >> "$GITHUB_ENV"
+          echo "BRIDGE_IMAGE=ghcr.io/$owner/nomad-mesh-bridge" >> "$GITHUB_ENV"
+          echo "Building v$v"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ env.VERSION }}
+          persist-credentials: false
+
+      - name: Version numbers agree
+        run: |
+          bash scripts/check-version.sh "$VERSION"
+          b=$(sed -n 's/^VERSION = "\([0-9.]*\)".*/\1/p' mesh-bridge/bridge.py | head -1)
+          echo "$b" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "No bridge VERSION"; exit 1; }
+          echo "BRIDGE_VERSION=$b" >> "$GITHUB_ENV"
+
+      - name: Build both images
+        run: |
+          created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          docker build --pull \
+            --label org.opencontainers.image.title="Nomad Messages" \
+            --label org.opencontainers.image.description="Offline family chat for Project NOMAD" \
+            --label org.opencontainers.image.source="$REPO_URL" \
+            --label org.opencontainers.image.version="$VERSION" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.created="$created" \
+            --label org.opencontainers.image.licenses=MIT \
+            -t "$APP_IMAGE:$VERSION" .
+          docker build --pull \
+            --label org.opencontainers.image.title="Nomad Mesh Bridge" \
+            --label org.opencontainers.image.description="Passes a USB LoRa radio to Nomad Messages" \
+            --label org.opencontainers.image.source="$REPO_URL" \
+            --label org.opencontainers.image.version="$BRIDGE_VERSION" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.created="$created" \
+            --label org.opencontainers.image.licenses=MIT \
+            -t "$BRIDGE_IMAGE:$BRIDGE_VERSION" mesh-bridge
+
+      - name: Test the app image
+        run: |
+          mkdir -p /tmp/nmdata
+          docker run -d --name nm-test -p 8580:8580 -v /tmp/nmdata:/app "$APP_IMAGE:$VERSION"
+          for i in $(seq 1 30); do
+            got=$(curl -fsS http://127.0.0.1:8580/api/public 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' 2>/dev/null) && break
+            sleep 1
+          done
+          docker logs nm-test
+          docker rm -f nm-test
+          echo "App reports: ${got:-nothing}"
+          [ "$got" = "$VERSION" ] || { echo "The app didn't report $VERSION"; exit 1; }
+
+      - name: Test the bridge image
+        run: |
+          docker run -d --name nmb-test -e GIVE_UP=60 "$BRIDGE_IMAGE:$BRIDGE_VERSION"
+          sleep 4
+          docker logs nmb-test 2>&1 | tee /tmp/bridge.log
+          docker rm -f nmb-test
+          grep -q "Nomad Mesh Bridge $BRIDGE_VERSION" /tmp/bridge.log || { echo "The bridge didn't start"; exit 1; }
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$APP_IMAGE:$VERSION"
+          docker push "$BRIDGE_IMAGE:$BRIDGE_VERSION"
+          if [ "$PRERELEASE" != "true" ]; then
+            docker tag "$APP_IMAGE:$VERSION" "$APP_IMAGE:latest"
+            docker tag "$BRIDGE_IMAGE:$BRIDGE_VERSION" "$BRIDGE_IMAGE:latest"
+            docker push "$APP_IMAGE:latest"
+            docker push "$BRIDGE_IMAGE:latest"
+          fi
+          docker logout ghcr.io
+          echo "Published $APP_IMAGE:$VERSION and $BRIDGE_IMAGE:$BRIDGE_VERSION"

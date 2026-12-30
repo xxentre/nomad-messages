@@ -47,6 +47,7 @@ Every person has their own **PIN**. Each person has a **"No PIN for this person"
 - `public/`, which holds the web page: `index.html`, `app.js`, `app.css`, `emoji.js` (the built-in emoji list, so emojis work offline), `help.js` (the Help topics, so Help works offline), `qr.js` (makes the QR code on nomad1, no internet needed; the free MIT-licensed qrcode-generator library) and `favicon.svg`.
 - `mesh-bridge/` (new in 1.1.0): `bridge.py` and its `Dockerfile` (6 lines) for **nomad-mesh-bridge**, the helper for a USB base radio (Meshtastic or MeshCore: it only passes bytes along). Built only if you use a radio (Step 10). It is **not** added to Project NOMAD.
 - The files for GitHub (new in 1.2.0): `README.md`, `LICENSE`, `SECURITY.md`, `THIRD-PARTY-NOTICES.md`, `RELEASING.md`, `.gitignore`, `.gitattributes`, `scripts/check-version.sh` and `.github/`. They're only for the public repository; nomad1 doesn't use them, and Step 1 copies them along harmlessly.
+- The **ready-made image** files (new after 1.2.1, optional): `.github/workflows/image.yml` (GitHub builds the images) and `scripts/install.sh` (the quick install). See **Ready-made image and quick install** below. Building it yourself, as in these steps, works exactly as before.
 - These directions twice: as `nomad-messages-build-steps.md`, and as **Nomad Messages - Install Directions.html**. Double-click the HTML file, then use the Copy buttons.
 
 **The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.2.0).** Your people, PINs, conversations, messages, pictures, settings and backups all carry over. **When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.** Step 10 (the radios) is optional, any time later. **Updating from 1.1.2 with a Meshtastic radio:** nothing to redo; your radio settings move into the Meshtastic box.
@@ -827,6 +828,45 @@ Backup file names use UTC time (7 hours ahead of Arizona). The app itself shows 
 - **MeshCore:** one base radio. About 150 bytes per radio message. Direct messages only reach radios the base radio has as contacts (heard their Advert). Only one program at a time can use its bridge's port (4404).
 - **Meshtastic:** one base radio. About 200 bytes per radio message; pictures, edits, deletes and reactions don't go over the radio. LoRa is slow and shared with everyone nearby, so keep radio chats short. Only one program at a time can use the bridge's port 4403. The bridge (1.0.1) refuses other computers on the network unless you add them with `ALLOW=`; a computer you allow pushes Nomad Messages off until it reconnects (within a few minutes).
 
+## Ready-made image and quick install (optional)
+GitHub builds two ready-made images from each release, so others (and you, if you like) can install without building:
+- `ghcr.io/xxentre/nomad-messages:X.Y.Z` (and `:latest`), the app;
+- `ghcr.io/xxentre/nomad-mesh-bridge:A.B.C` (and `:latest`), the radio bridge.
+
+They're **Intel/AMD only** (nomad1 is Intel/AMD). They have exactly the same code as the zip, so your data works with either. Downloading them needs the internet once. On an ARM computer (Raspberry Pi), build it yourself as in Steps 1–10.
+
+### Quick install for others
+This is what the README on GitHub tells people. In a terminal on their NOMAD computer:
+```bash
+curl -fsSLO https://raw.githubusercontent.com/xxentre/nomad-messages/main/scripts/install.sh
+less install.sh
+sudo bash install.sh
+```
+`less` shows the script before it runs (press **q** to leave). The script:
+1. checks for an Intel/AMD computer, Docker and Project NOMAD;
+2. makes `/opt/project-nomad/storage/nomad-messages` (an existing one is kept);
+3. downloads the newest image (or a given version: `sudo bash install.sh 1.2.1`);
+4. asks about a radio: **0** none, **1** Meshtastic, **2** MeshCore or **3** both. It lists the USB radios and asks which is which (with one radio it picks it). It starts `nomad-mesh-bridge` (port 4403) and/or `nomad-mesh-bridge-meshcore` (port 4404), and asks before replacing a bridge that already exists. **0** leaves any existing bridges alone;
+5. prints what to type into Nomad's **Add App** (the Docker Image with its exact version, like `ghcr.io/xxentre/nomad-messages:1.2.1`), and which radios to turn on in ⚙ › 📡 Radios.
+
+It never deletes messages or backups, and it's safe to run again.
+
+### Switching nomad1 to the ready-made image (optional)
+You don't have to: `local/nomad-messages` keeps working. Switching means updates are just a download. The data folder stays the same, so nothing is lost.
+
+**SSH tab** (the script is already on nomad1 from Step 1):
+```bash
+sudo bash ~/nomad-messages/scripts/install.sh 1.2.1
+```
+- At **Choose 0-3**, press **0** to keep your bridges as they are (`local/nomad-mesh-bridge:1.0.1` works the same). Or choose your radios and answer **y** to replace each bridge with the ready-made one.
+- It ends with the **Docker Image**: `ghcr.io/xxentre/nomad-messages:1.2.1`.
+
+**Firefox:** open **http://nomad1:8080**, edit **Nomad Messages**, change the Docker Image to `ghcr.io/xxentre/nomad-messages:1.2.1`, then save and restart. Press **Cmd+Shift+R** in the browser. The bottom of ⚙ Settings still says **Nomad Messages 1.2.1**.
+
+**Updating later with the ready-made image:** in the SSH tab run `sudo bash ~/nomad-messages/scripts/install.sh X.Y.Z` (press **0** at the radio question), then change the Docker Image in Nomad to `ghcr.io/xxentre/nomad-messages:X.Y.Z`. (The script on nomad1 comes from the newest zip; you can also download it again as in the Quick install.)
+
+**Going back to building it yourself:** build `local/nomad-messages:X.Y.Z` as in Step 5, then change the Docker Image back in Nomad.
+
 ## Updating later (when a new version comes)
 Don't run these now. They show the pattern for a future version: replace **X.Y.Z** with the new version number from its zip. The new version's own directions will have the exact commands.
 
@@ -873,6 +913,19 @@ sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/noma
 sudo docker image prune -f
 ```
 `No such image` for a version you never built is fine. Don't use `docker system prune -a`: it would also remove `local/checklist-android-builder:1.0` and stopped apps' images.
+
+**Ready-made images (`ghcr.io/...`):** Nomad Cleanup only tidies `local/...` images, so remove old ready-made versions by hand (SSH tab):
+```bash
+sudo docker ps --format '{{.Image}}   {{.Status}}' | grep -e nomad-messages -e nomad-mesh-bridge
+sudo docker images ghcr.io/xxentre/nomad-messages
+sudo docker images ghcr.io/xxentre/nomad-mesh-bridge
+```
+The first command shows the versions in use (keep those). Remove each older version listed: replace **X.Y.Z** with that older version (for example, once 1.2.2 is running, `1.2.1`):
+```bash
+sudo docker rmi ghcr.io/xxentre/nomad-messages:X.Y.Z
+sudo docker image prune -f
+```
+**"image is being used by running container"** means Nomad (or a bridge) still uses it: keep it. After switching nomad1 to the ready-made image, the old `local/nomad-messages` images can go as above (Nomad Cleanup keeps the newest `local/` one; remove it by hand once Nomad uses `ghcr.io/...`).
 
 **nomad-mesh-bridge:** Nomad Cleanup keeps it while it's running (a container uses it). After the bridge update to 1.0.1 (Step 10i), check the running bridge is 1.0.1, then remove 1.0.0:
 ```bash

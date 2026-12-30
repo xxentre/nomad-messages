@@ -2,6 +2,31 @@
 
 A private chat app for your family or group, as a custom app for [Project NOMAD](https://www.projectnomad.us/). It runs on your own NOMAD server, so it needs **no internet**: messages show up on every phone, tablet and computer on your network within about a second.
 
+## Quick install (ready-made image)
+
+For an **Intel/AMD** Project NOMAD computer. Nothing to build: the script downloads the ready-made image, makes the data folder, and can set up a USB radio. In a terminal on the NOMAD computer:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/xxentre/nomad-messages/main/scripts/install.sh
+less install.sh
+sudo bash install.sh
+```
+
+`less` lets you read the script before running it (press **q** to leave). It asks whether a Meshtastic or MeshCore radio is plugged in (or none), then prints what to type into Project NOMAD's **Add App**:
+
+| Field | Value |
+|---|---|
+| Docker Image | `ghcr.io/xxentre/nomad-messages:1.2.1` (the script prints the newest version) |
+| Display name | Nomad Messages |
+| Category | Productivity |
+| Icon | Notes |
+| Port Mapping | 8580 > 8580 |
+| Volume Mounts | `/opt/project-nomad/storage/nomad-messages` : `/app` |
+
+Then open `http://<your-server>:8580`. The first person you add becomes the Admin. To install a given version: `sudo bash install.sh 1.2.1`. To update later, run the script again (your messages are kept), then change the Docker Image in NOMAD to the new version. On an ARM computer (Raspberry Pi), use **Build it yourself** below.
+
+The images: [`ghcr.io/xxentre/nomad-messages`](https://github.com/xxentre/nomad-messages/pkgs/container/nomad-messages) and [`ghcr.io/xxentre/nomad-mesh-bridge`](https://github.com/xxentre/nomad-messages/pkgs/container/nomad-mesh-bridge), built by GitHub Actions from each release's tagged code ([image.yml](.github/workflows/image.yml)).
+
 ## What it does
 
 **Chats**
@@ -39,7 +64,9 @@ A private chat app for your family or group, as a custom app for [Project NOMAD]
 
 Without a radio, or without the phone apps, everything works the same in the browser.
 
-## Install
+## Build it yourself
+
+For any NOMAD computer, Intel/AMD or ARM:
 
 1. Download the newest **nomad-messages-X.Y.Z.zip** from [Releases](https://github.com/xxentre/nomad-messages/releases).
 2. Follow **nomad-messages-build-steps.md** (also inside the zip as **Nomad Messages - Install Directions.html**, with copy buttons). It covers a new install, updating, the optional radio, and cleaning up old versions.

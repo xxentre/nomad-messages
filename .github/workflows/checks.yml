@@ -22,6 +22,8 @@ jobs:
         run: python3 -m py_compile server.py mesh-bridge/bridge.py
       - name: JavaScript files parse
         run: for f in public/*.js; do node --check "$f" || exit 1; done
+      - name: Install script parses
+        run: bash -n scripts/install.sh
       - name: Version numbers agree
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
