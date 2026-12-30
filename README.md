@@ -84,3 +84,8 @@ Nomad Messages is made for a home or camp network. **Don't expose port 8580 (or 
 ## License
 
 [MIT](LICENSE) for Nomad Messages' own code. Bundled parts keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+
+## Credits
+
+Made by xxentre, with help from [Claude](https://github.com/claude) (Anthropic's AI). This is not associated with or coming from the Project NOMAD team.
