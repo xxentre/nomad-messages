@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 APP_NAME = "Nomad Messages"
 PORT = int(os.environ.get("PORT", "8580"))
 DATA_ROOT = os.environ.get("DATA_DIR", "/app")
@@ -118,6 +118,31 @@ def fix_state(s):
     for k, v in mc_defaults().items():
         s["settings"]["meshcore"].setdefault(k, v)
     return s
+
+
+def safe_name(name, maxlen=120):
+    """True for a plain file name: letters, digits, _ - and dots, no path, not too long.
+    Linear time (1.2.1: replaces a backup-name pattern that could be slow on odd input)."""
+    if not isinstance(name, str) or not 0 < len(name) <= maxlen or name.startswith("."):
+        return False
+    return all(ch.isalnum() or ch in "_-." for ch in name) and ".." not in name
+
+
+def file_in(folder, name, suffix=""):
+    """The real path of `name` inside `folder`, taken from the folder's own listing (so a name from a
+    request is never used as a path), or None. 1.2.1."""
+    if not safe_name(name) or (suffix and not name.endswith(suffix)):
+        return None
+    try:
+        for f in os.listdir(folder):
+            if f == name:
+                fp = os.path.realpath(os.path.join(folder, f))
+                base = os.path.realpath(folder)
+                if fp.startswith(base + os.sep) and os.path.isfile(fp):
+                    return fp
+    except OSError:
+        pass
+    return None
 
 
 def atomic_write(path, data_bytes):
@@ -3117,11 +3142,12 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
         self.send(200, data, MIME.get(ext, "application/octet-stream"))
 
     def serve_android(self, name):
-        if name != "CHANGELOG.md" and not APK_RE.match(name):
+        if name != "CHANGELOG.md" and not APK_RE.fullmatch(name):
             raise ApiError("Not found.", 404)
-        fp = os.path.join(ANDROID, name)
-        if not os.path.isfile(fp):
+        fp = file_in(ANDROID, name)
+        if not fp:
             raise ApiError("Not found.", 404)
+        name = os.path.basename(fp)
         size = os.path.getsize(fp)
         self.send_response(200)
         self.send_header("Content-Type", "application/vnd.android.package-archive" if name.endswith(".apk")
@@ -3139,9 +3165,9 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
         m = re.fullmatch(r"/pic/([0-9a-f]+)(_t)?\.jpg", path)
         if not m:
             raise ApiError("Not found.", 404)
-        pid = m.group(1)
         with lock:
-            cid = pic_index.get(pid)
+            pid = next((k for k in pic_index if k == m.group(1)), None)   # nomad1's own id
+            cid = pic_index.get(pid) if pid else None
             if cid is None:
                 raise ApiError("Picture not found.", 404)
             if cid != "":
@@ -3149,7 +3175,7 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
                 c = conv(cid)
                 if not c or not can_view(c, me):
                     raise ApiError("Not allowed.", 403)
-        fp = os.path.join(PICS, pid + (m.group(2) or "") + ".jpg")
+        fp = os.path.join(PICS, pid + ("_t" if m.group(2) else "") + ".jpg")
         if not os.path.exists(fp):
             raise ApiError("Picture not found.", 404)
         with open(fp, "rb") as f:
@@ -3660,12 +3686,12 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
 
     def GET_admin_backup_download(self, q):
         self.admin(q)
-        name = (q.get("name") or [""])[0]
-        if not re.fullmatch(r"[\w.-]+\.zip", name) or not os.path.exists(os.path.join(BACKUPS, name)):
+        fp = file_in(BACKUPS, (q.get("name") or [""])[0], ".zip")
+        if not fp:
             raise ApiError("Backup not found.", 404)
         lock.release()
         try:
-            self.send_file(os.path.join(BACKUPS, name), name)
+            self.send_file(fp, os.path.basename(fp))
         finally:
             lock.acquire()
 
@@ -3700,11 +3726,10 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
         self.admin(q)
         ctype = self.headers.get("Content-Type", "")
         if ctype.startswith("application/json"):
-            name = self.body_json().get("name", "")
-            path = os.path.join(BACKUPS, name)
-            if not re.fullmatch(r"[\w.-]+\.zip", name) or not os.path.exists(path):
+            path = file_in(BACKUPS, self.body_json().get("name", ""), ".zip")
+            if not path:
                 raise ApiError("Backup not found.")
-            src = name
+            src = os.path.basename(path)
         else:
             data = self.body_bytes()
             path = os.path.join(BACKUPS, ".upload-%s.zip" % secrets.token_hex(6))
@@ -4056,10 +4081,11 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
         m = re.match(r"data:([\w/.+-]+)?(;[\w=.-]+)*;base64,(.*)$", b.get("data") or "", re.S)
         if not m:
             raise ApiError("That isn't a sound file.")
-        ext = (b.get("ext") or "").lower().lstrip(".")
-        if ext == "mpeg":
-            ext = "mp3"
-        if ext not in SOUND_EXT:
+        asked = (b.get("ext") or "").lower().lstrip(".")
+        if asked == "mpeg":
+            asked = "mp3"
+        ext = next((e for e in SOUND_EXT if e == asked), None)   # our own spelling, never the request's
+        if not ext:
             raise ApiError("Use an MP3, WAV, OGG or M4A sound file.")
         raw = base64.b64decode(m.group(3))
         if len(raw) > MAX_SOUND:

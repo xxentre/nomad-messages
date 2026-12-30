@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nomad Messages 1.2.0 - Install Directions</title>
+<title>Nomad Messages 1.2.1 - Install Directions</title>
 <style>
 body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:900px;margin:0 auto;padding:0 18px 60px;color:#222;line-height:1.55;background:#fbfaf5}
 h1{background:#34472f;color:#f4f1e6;margin:0 -18px 18px;padding:18px;font-size:1.6em}
@@ -15,10 +15,11 @@ code{background:#eeeadc;padding:1px 5px;border-radius:4px;font-size:.92em}
 table{border-collapse:collapse;margin:10px 0}td,th{border:1px solid #ddd8c8;padding:5px 10px;text-align:left}th{background:#eeeadc}
 hr{border:0;border-top:1px solid #ddd8c8;margin:28px 0}
 </style></head><body>
-<h1>Nomad Messages 1.2.0: Build and Install on nomad1</h1>
+<h1>Nomad Messages 1.2.1: Build and Install on nomad1</h1>
 <p>Nomad Messages is a private chat app for your family or group. It runs on nomad1, so it needs no internet. Messages show up on every device on your network within about a second.</p>
 <p>You can send text, <strong>pictures</strong> (up to 6 per message) and <strong>emojis</strong>. There is an <strong>Everyone</strong> chat with all people in it, plus <strong>direct messages</strong> between two people and <strong>group chats</strong>. You can also reply, react with an emoji, edit or delete a message, see who has read it, and search.</p>
-<p><strong>New in 1.2.0: MeshCore radios, alongside Meshtastic.</strong> Nomad Messages can now use a <strong>MeshCore</strong> base radio as well as (or instead of) a <strong>Meshtastic</strong> one. ⚙ › 📡 Radios › Meshtastic is now <strong>⚙ › 📡 Radios</strong>, with a <strong>Meshtastic</strong> box and a <strong>MeshCore</strong> box, each with its own <strong>Use this radio</strong> tick box: use one, both or neither. Your Meshtastic setup carries over as it is. When a chat uses both networks, a message from a radio on one is <strong>passed on to the other</strong>. New <strong>🔁 Catch-up</strong> (off to start) sends a radio that comes back in range the messages it missed. Help has 5 new topics. See <strong>Step 10B (MeshCore)</strong>, <strong>Step 10C (Catch-up)</strong> and <strong>Changes in 1.2.0</strong> below. The bridge doesn't change (it stays 1.0.1), and MeshCore uses a second copy of it.</p>
+<p><strong>New in 1.2.1: security hardening.</strong> GitHub's code scanning (CodeQL) flagged 13 places where a name sent by a browser reached a file path or a download header. Each was already checked, so none was a real hole, but 1.2.1 now takes those names only from nomad1's own lists and adds a length limit to one slow pattern, so the alerts close. Nothing else changes: same screens, same data, same radios. See <strong>Changes in 1.2.1</strong> below.</p>
+<p><strong>In 1.2.0: MeshCore radios, alongside Meshtastic.</strong> Nomad Messages can now use a <strong>MeshCore</strong> base radio as well as (or instead of) a <strong>Meshtastic</strong> one. ⚙ › 📡 Radios › Meshtastic is now <strong>⚙ › 📡 Radios</strong>, with a <strong>Meshtastic</strong> box and a <strong>MeshCore</strong> box, each with its own <strong>Use this radio</strong> tick box: use one, both or neither. Your Meshtastic setup carries over as it is. When a chat uses both networks, a message from a radio on one is <strong>passed on to the other</strong>. New <strong>🔁 Catch-up</strong> (off to start) sends a radio that comes back in range the messages it missed. Help has 5 new topics. See <strong>Step 10B (MeshCore)</strong>, <strong>Step 10C (Catch-up)</strong> and <strong>Changes in 1.2.0</strong> below. The bridge doesn't change (it stays 1.0.1), and MeshCore uses a second copy of it.</p>
 <p><strong>In 1.1.2: your radios on Nomad Navigator's map.</strong> Nomad Messages now keeps the position reports your Meshtastic radios send, and can share them with <strong>Nomad Navigator</strong> (port 8590), protected by a key you paste in both apps. <strong>⚙ › 📡 Radios › Meshtastic › Radios</strong> gets a <strong>Position</strong> column, and the new box <strong>🧭 Share radio positions with Nomad Navigator</strong> turns sharing on. Nothing is shared until an Admin turns it on. See <strong>Step 10j</strong> and <strong>Changes in 1.1.2</strong> below. The bridge doesn't change (it stays 1.0.1).</p>
 <p><strong>In 1.1.1</strong> (three changes; see <strong>Changes in 1.1.1</strong> below):
 - <strong>Group replies from a radio reach everyone's radio.</strong> In a group set to "Send to each member's own radio", a reply someone sends from their radio is passed on to every other member's radio as <code>[Camping] Dad: …</code>, each one encrypted for that radio only. Everyone in the group sees every reply, in the app or on their radio.
@@ -43,7 +44,7 @@ hr{border:0;border-top:1px solid #ddd8c8;margin:28px 0}
 <tbody>
 <tr>
 <td>Docker Image</td>
-<td><code>local/nomad-messages:1.2.0</code></td>
+<td><code>local/nomad-messages:1.2.1</code></td>
 </tr>
 <tr>
 <td>Display name</td>
@@ -74,7 +75,7 @@ hr{border:0;border-top:1px solid #ddd8c8;margin:28px 0}
 - <code>mesh-bridge/</code> (new in 1.1.0): <code>bridge.py</code> and its <code>Dockerfile</code> (6 lines) for <strong>nomad-mesh-bridge</strong>, the helper for a USB base radio (Meshtastic or MeshCore: it only passes bytes along). Built only if you use a radio (Step 10). It is <strong>not</strong> added to Project NOMAD.
 - The files for GitHub (new in 1.2.0): <code>README.md</code>, <code>LICENSE</code>, <code>SECURITY.md</code>, <code>THIRD-PARTY-NOTICES.md</code>, <code>RELEASING.md</code>, <code>.gitignore</code>, <code>.gitattributes</code>, <code>scripts/check-version.sh</code> and <code>.github/</code>. They're only for the public repository; nomad1 doesn't use them, and Step 1 copies them along harmlessly.
 - These directions twice: as <code>nomad-messages-build-steps.md</code>, and as <strong>Nomad Messages - Install Directions.html</strong>. Double-click the HTML file, then use the Copy buttons.</p>
-<p><strong>The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.1.2).</strong> Your people, PINs, conversations, messages, pictures, settings and backups all carry over. <strong>When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.</strong> Step 10 (the radios) is optional, any time later. <strong>Updating from 1.1.2 with a Meshtastic radio:</strong> nothing to redo; your radio settings move into the Meshtastic box.</p>
+<p><strong>The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.2.0).</strong> Your people, PINs, conversations, messages, pictures, settings and backups all carry over. <strong>When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.</strong> Step 10 (the radios) is optional, any time later. <strong>Updating from 1.1.2 with a Meshtastic radio:</strong> nothing to redo; your radio settings move into the Meshtastic box.</p>
 <p>These files are too big to paste with nano, so copy them with <code>scp</code> (Step 1), like you did for Recipe Box and Nomad Docs.</p>
 <p><strong>One download:</strong> the build uses the <code>python:3.12-slim</code> base image. If you already built Checklist, Multi Timer or the Herb app on nomad1, it's already there and no internet is needed. Otherwise the first build downloads it once (about 45 MB).</p>
 <p>You need two Terminal tabs on the Mac:
@@ -82,11 +83,11 @@ hr{border:0;border-top:1px solid #ddd8c8;margin:28px 0}
 - <strong>SSH tab:</strong> a tab logged in to nomad1 (<code>ssh admin1@nomad1</code>).</p>
 <hr />
 <h2>Step 1: Unzip and copy to nomad1 (Mac tab)</h2>
-<p>Download <strong>nomad-messages-1.2.0.zip</strong> from the chat into Downloads. Then run these in the Mac tab, and enter the admin1 password when asked:</p>
+<p>Download <strong>nomad-messages-1.2.1.zip</strong> from the chat into Downloads. Then run these in the Mac tab, and enter the admin1 password when asked:</p>
 <div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>cd ~/Downloads
-rm -rf nm120
-unzip -q nomad-messages-1.2.0.zip -d nm120
-scp -r nm120/nomad-messages admin1@nomad1:~/
+rm -rf nm121
+unzip -q nomad-messages-1.2.1.zip -d nm121
+scp -r nm121/nomad-messages admin1@nomad1:~/
 </code></pre></div>
 <p>Every file should reach <strong>100%</strong>. If you have an older version in <code>~/nomad-messages</code> on nomad1, this replaces those files.</p>
 <h2>Step 2: Log in to nomad1 (SSH tab)</h2>
@@ -95,7 +96,7 @@ scp -r nm120/nomad-messages admin1@nomad1:~/
 <h2>Step 3: Check the files (SSH tab)</h2>
 <div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>cd ~/nomad-messages
 wc -c Dockerfile server.py public/app.js public/app.css public/emoji.js public/help.js public/qr.js public/index.html mesh-bridge/bridge.py mesh-bridge/Dockerfile
-grep -o 'APP_VERSION = &quot;1.2.0&quot;' server.py
+grep -o 'APP_VERSION = &quot;1.2.1&quot;' server.py
 </code></pre></div>
 <p>You should see these sizes:</p>
 <table>
@@ -112,7 +113,7 @@ grep -o 'APP_VERSION = &quot;1.2.0&quot;' server.py
 </tr>
 <tr>
 <td><code>server.py</code></td>
-<td>174619</td>
+<td>175728</td>
 </tr>
 <tr>
 <td><code>public/app.js</code></td>
@@ -148,29 +149,29 @@ grep -o 'APP_VERSION = &quot;1.2.0&quot;' server.py
 </tr>
 </tbody>
 </table>
-<p>The last line should be <code>APP_VERSION = "1.2.0"</code>. If anything is different, run Step 1 again.</p>
+<p>The last line should be <code>APP_VERSION = "1.2.1"</code>. If anything is different, run Step 1 again.</p>
 <h2>Step 4: Make the data folder (SSH tab, new install only)</h2>
 <div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo mkdir -p /opt/project-nomad/storage/nomad-messages
 sudo ls -ld /opt/project-nomad/storage/nomad-messages
 </code></pre></div>
 <h2>Step 5: Build the image (SSH tab)</h2>
 <div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>cd ~/nomad-messages
-sudo docker build -t local/nomad-messages:1.2.0 .
+sudo docker build -t local/nomad-messages:1.2.1 .
 </code></pre></div>
-<p>Wait for <code>naming to docker.io/local/nomad-messages:1.2.0</code> (or <code>Successfully tagged local/nomad-messages:1.2.0</code>).</p>
+<p>Wait for <code>naming to docker.io/local/nomad-messages:1.2.1</code> (or <code>Successfully tagged local/nomad-messages:1.2.1</code>).</p>
 <h2>Step 6 (optional): Quick test (SSH tab)</h2>
 <p>If Nomad Messages is already running in Nomad, stop it first, because the test uses the same port.</p>
-<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker run --rm -p 8580:8580 -v /opt/project-nomad/storage/nomad-messages:/app local/nomad-messages:1.2.0
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker run --rm -p 8580:8580 -v /opt/project-nomad/storage/nomad-messages:/app local/nomad-messages:1.2.1
 </code></pre></div>
-<p>You should see <code>Nomad Messages 1.2.0 listening on port 8580 (data in /app)</code>. Open <strong>http://nomad1:8580</strong> in Firefox. The tab should say <strong>Nomad Messages</strong>. Press <strong>Ctrl+C</strong> in the SSH tab to stop the test.</p>
+<p>You should see <code>Nomad Messages 1.2.1 listening on port 8580 (data in /app)</code>. Open <strong>http://nomad1:8580</strong> in Firefox. The tab should say <strong>Nomad Messages</strong>. Press <strong>Ctrl+C</strong> in the SSH tab to stop the test.</p>
 <h2>Step 7: Add or update the app in Project NOMAD (Firefox)</h2>
 <ol>
 <li>Open <strong>http://nomad1:8080</strong>.</li>
-<li><strong>New install:</strong> open the custom app / Add App form. <strong>Updating:</strong> edit <strong>Nomad Messages</strong> and change only the Docker Image to <code>local/nomad-messages:1.2.0</code>.</li>
+<li><strong>New install:</strong> open the custom app / Add App form. <strong>Updating:</strong> edit <strong>Nomad Messages</strong> and change only the Docker Image to <code>local/nomad-messages:1.2.1</code>.</li>
 <li>Enter the values below. Each one can be copied.</li>
 </ol>
 <p><strong>Docker Image:</strong></p>
-<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>local/nomad-messages:1.2.0
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>local/nomad-messages:1.2.1
 </code></pre></div>
 <p><strong>Display name:</strong></p>
 <div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>Nomad Messages
@@ -202,7 +203,7 @@ sudo docker build -t local/nomad-messages:1.2.0 .
 </ol>
 <h2>Step 9: Each device</h2>
 <ol>
-<li>Open <strong>http://nomad1:8580</strong> and bookmark it. After an update, press <strong>Cmd+Shift+R</strong> (Mac) or <strong>Ctrl+Shift+R</strong> (Windows) once to load the new version. The bottom of ⚙ Settings should say <strong>Nomad Messages 1.2.0</strong>.</li>
+<li>Open <strong>http://nomad1:8580</strong> and bookmark it. After an update, press <strong>Cmd+Shift+R</strong> (Mac) or <strong>Ctrl+Shift+R</strong> (Windows) once to load the new version. The bottom of ⚙ Settings should say <strong>Nomad Messages 1.2.1</strong>.</li>
 <li><strong>Who's using this device?</strong> Tap your name (and type your PIN if it asks). That browser stays signed in as you until you choose <strong>Switch person</strong> or <strong>Sign out</strong> from your name button (top right).</li>
 <li>Click anywhere on the page once so the browser allows message sounds. If you see the yellow <strong>"Click anywhere to turn on message sounds"</strong> bar, click it.</li>
 </ol>
@@ -395,6 +396,13 @@ sudo docker logs nomad-mesh-bridge-meshcore
 3. Click <strong>Save</strong>.</p>
 <p>When a person's radio is heard again after being away, nomad1 sends it, as direct messages, the radio messages it missed in that person's chats. It starts with <code>📬 You missed 4 messages</code>. Messages the radio already confirmed (✓📡) are skipped. If there are more than the limit, it sends the newest ones and ends with <code>…and 7 more: open Nomad Messages</code>. Every caught-up message is sent over the air again, so keep the numbers small.</p>
 <hr />
+<h2>Changes in 1.2.1 (from 1.2.0)</h2>
+<ul>
+<li><strong>Security hardening, found by GitHub's code scanning (CodeQL).</strong> Wherever a browser sends a file name (backup downloads and restores, the Android download, pictures, and the type of an uploaded sound), nomad1 now finds that file in its own folder listing, or its own list of types, and uses that instead of the name it was sent. Download headers are built the same way.</li>
+<li><strong>A slow check made fast:</strong> the backup-name check could take a long time on a very long, odd name (Admins only). It now has a length limit and checks names in one pass.</li>
+<li><strong>Nothing was a real hole:</strong> every one of these names was already checked before 1.2.1. A test tried to escape each folder (<code>../</code>, long names, odd types) and was turned away every time, and downloads, pictures, sounds and restores work as before.</li>
+<li>No other changes. The bridge stays 1.0.1, and N-Messages (Android 1.0.6, Mac 1.0.2) keep working.</li>
+</ul>
 <h2>Changes in 1.2.0 (from 1.1.2)</h2>
 <ul>
 <li><strong>MeshCore radios.</strong> Nomad Messages can use a <strong>MeshCore</strong> base radio with <strong>Companion USB</strong> firmware, through a second nomad-mesh-bridge on port <strong>4404</strong>.</li>
@@ -798,7 +806,7 @@ sudo docker logs nomad-mesh-bridge-meshcore
 <h2>Web only (no Android app)</h2>
 <p>You don't have to build N-Messages. Without it, Nomad Messages works fully in any browser (computers, phones and tablets), and nothing mentions Android: no Get N-Messages box or menu item, no Android row in About, no 📦 Android app tab, no Android Help topic, and http://nomad1:8580/android says "Not found". If you build N-Messages later, all of it appears by itself. (The empty folder <code>/opt/project-nomad/storage/nomad-messages/android</code> is still made; it's where the app goes.)</p>
 <h2>N-Messages (Android app)</h2>
-<p>N-Messages is Nomad Messages on Android phones and tablets, with notifications when the app is closed, Reply and Mark as read on the notification, and everything kept on the phone so it works away from home. It's built on nomad1 with the N-Checklist builder; see <strong>N-Messages - Install Directions.html</strong> in <code>n-messages-1.0.4.zip</code>. Install this server update (1.2.0) first. <strong>N-Messages 1.0.6</strong> fixes the app checking nomad1 many times a second after anyone typed; 1.0.5 fixed reaction notifications disappearing; 1.0.4 notifies you when someone reacts to your message; 1.0.3 showed reactions inside the bubble; 1.0.2 added Simple view and is remembered by nomad1 even after it's reinstalled. <strong>N-Messages 1.0.1</strong> adds custom notification sounds: N-Messages sounds, your 🎵 My sounds from nomad1, any sound on the phone or an audio file, Silent or Vibrate only, per phone and per chat.</p>
+<p>N-Messages is Nomad Messages on Android phones and tablets, with notifications when the app is closed, Reply and Mark as read on the notification, and everything kept on the phone so it works away from home. It's built on nomad1 with the N-Checklist builder; see <strong>N-Messages - Install Directions.html</strong> in <code>n-messages-1.0.4.zip</code>. Install this server update (1.2.1) first. <strong>N-Messages 1.0.6</strong> fixes the app checking nomad1 many times a second after anyone typed; 1.0.5 fixed reaction notifications disappearing; 1.0.4 notifies you when someone reacts to your message; 1.0.3 showed reactions inside the bubble; 1.0.2 added Simple view and is remembered by nomad1 even after it's reinstalled. <strong>N-Messages 1.0.1</strong> adds custom notification sounds: N-Messages sounds, your 🎵 My sounds from nomad1, any sound on the phone or an audio file, Silent or Vibrate only, per phone and per chat.</p>
 <h2>Message cleanup (Admins)</h2>
 <p><strong>⚙ › 🧹 Message cleanup</strong> deletes old messages and pictures automatically, for everyone, to save space.
 - <strong>Delete messages older than:</strong> Never (to start), 30 days, 90 days, 6 months, 1 year or 2 years.
@@ -890,7 +898,7 @@ sudo docker run -d --name nomad-mesh-bridge-meshcore --restart unless-stopped --
 sudo docker images local/nomad-messages
 </code></pre></div>
 <p>The first line must show the newest version (<code>Up</code>). Then remove each older version listed, for example:</p>
-<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/nomad-messages:1.0.2 local/nomad-messages:1.0.3 local/nomad-messages:1.0.4 local/nomad-messages:1.0.5 local/nomad-messages:1.0.6 local/nomad-messages:1.0.7 local/nomad-messages:1.1.0 local/nomad-messages:1.1.1 local/nomad-messages:1.1.2
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/nomad-messages:1.0.2 local/nomad-messages:1.0.3 local/nomad-messages:1.0.4 local/nomad-messages:1.0.5 local/nomad-messages:1.0.6 local/nomad-messages:1.0.7 local/nomad-messages:1.1.0 local/nomad-messages:1.1.1 local/nomad-messages:1.1.2 local/nomad-messages:1.2.0
 sudo docker image prune -f
 </code></pre></div>
 <p><code>No such image</code> for a version you never built is fine. Don't use <code>docker system prune -a</code>: it would also remove <code>local/checklist-android-builder:1.0</code> and stopped apps' images.</p>
@@ -913,10 +921,10 @@ sudo docker rmi local/nomad-mesh-bridge:1.0.0
 <p><strong>On the Mac (Mac tab):</strong> delete the older <code>nomad-messages-*.zip</code> files and the unzipped <code>nm1…</code> folders in Downloads; keep the newest zip.</p>
 <h2>Troubleshooting (SSH tab)</h2>
 <p>Check that the app is running:</p>
-<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker ps --filter ancestor=local/nomad-messages:1.2.0
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker ps --filter ancestor=local/nomad-messages:1.2.1
 </code></pre></div>
-<p>Read its log. A good start shows <code>Nomad Messages 1.2.0 listening on port 8580 (data in /app)</code>. With the radio on, it also shows <code>Meshtastic: connected to …</code>.</p>
-<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker logs $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0)
+<p>Read its log. A good start shows <code>Nomad Messages 1.2.1 listening on port 8580 (data in /app)</code>. With the radio on, it also shows <code>Meshtastic: connected to …</code>.</p>
+<div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo docker logs $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1)
 </code></pre></div>
 <p>See what's saved:</p>
 <div class="code"><button class="copy" onclick="cp(this)">Copy</button><pre><code>sudo ls -l /opt/project-nomad/storage/nomad-messages/data /opt/project-nomad/storage/nomad-messages/backups
@@ -924,10 +932,10 @@ sudo docker rmi local/nomad-mesh-bridge:1.0.0
 <ul>
 <li><strong>List the people:</strong>
   <code>bash
-  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0) python3 /srv/nomad-messages/server.py list-people</code></li>
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1) python3 /srv/nomad-messages/server.py list-people</code></li>
 <li><strong>Every Admin forgot their PIN</strong> (or someone needs a reset and no Admin is around): this sets a temporary PIN while the app is running. Put the person's name in the quotes and the temporary PIN after it. It takes up to 5 seconds. They choose a new PIN when they sign in.
   <code>bash
-  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0) python3 /srv/nomad-messages/server.py reset-pin "Mom" 2468</code></li>
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1) python3 /srv/nomad-messages/server.py reset-pin "Mom" 2468</code></li>
 <li><strong>N-Messages (phone or Mac) stops responding to clicks or taps on the chat list, + New or the name button:</strong> that was the typing-counter problem fixed in 1.0.7. Install 1.0.7 and update N-Messages (Android 1.0.6, Mac 1.0.1). Until then, restarting Nomad Messages helps until the next person types:
   <code>bash
   ID=$(sudo docker ps --format '{{.ID}} {{.Image}}' | awk '/nomad-messages/{print $1}')
@@ -940,13 +948,13 @@ sudo docker rmi local/nomad-mesh-bridge:1.0.0
   sudo docker logs --tail 20 nomad-mesh-bridge</code></li>
 <li><code>radio not found … exiting</code> (and Status <code>Restarting</code>): the radio is unplugged, or it came back under another name. Plug it in and check <code>ls -l /dev/serial/by-id/</code>. If the name changed, start the bridge again (10b and 10d, after <code>sudo docker rm -f nomad-mesh-bridge</code>).</li>
 <li><code>No such container</code>: do Step 10d.</li>
-<li><strong>🔴 Not connected: … didn't answer</strong> (or a timeout): something else is on port 4403, or the address isn't <code>auto</code>. Set <strong>Address</strong> to <code>auto</code> and <strong>Port</strong> to <code>4403</code> and Save. To check from nomad1: <code>sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0) python3 -c "import socket;socket.create_connection(('172.17.0.1',4403),3);print('ok')"</code>.</li>
+<li><strong>🔴 Not connected: … didn't answer</strong> (or a timeout): something else is on port 4403, or the address isn't <code>auto</code>. Set <strong>Address</strong> to <code>auto</code> and <strong>Port</strong> to <code>4403</code> and Save. To check from nomad1: <code>sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1) python3 -c "import socket;socket.create_connection(('172.17.0.1',4403),3);print('ok')"</code>.</li>
 <li><strong>Connected, but nothing comes in from the other radios:</strong> all radios must have the same <strong>region</strong>, <strong>LoRa preset</strong> and <strong>channel</strong> (name and key) as the base radio. In the Meshtastic app on a T1000-E phone, check the base radio shows in the node list. In ⚙ › 📡 Radios › Meshtastic › 💬 Chats, check that channel is linked to a chat.</li>
 <li><strong>The bridge log keeps saying <code>connected</code> and <code>disconnected</code>:</strong> another program you allowed with <code>ALLOW=</code> (for example the Meshtastic app on a computer) is using the bridge. Only one program can use it at a time. Disconnect the other one.</li>
 <li><strong>The bridge log says <code>refused 192.168.…</code>:</strong> a computer on your network tried to use the base radio, and the bridge turned it away (1.0.1). That's expected. To allow a computer you trust, see <strong>10d</strong> (<code>ALLOW=</code>).</li>
 <li><strong>The bridge log says <code>refused</code> with the address of Nomad Messages itself</strong> (Meshtastic stays 🔴 and the log shows <code>refused 10.…</code> or <code>refused 192.168.…</code> every minute): your Docker uses other addresses than <code>172.16–31.x.x</code>. Find Nomad Messages' address, then start the bridge again with it in <code>ALLOW=</code>:
   <code>bash
-  sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0)</code>
+  sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1)</code>
   Use the address shown (for example <code>ALLOW=10.0.5.3</code>) in the <code>docker run</code> line in 10d.</li>
 <li><strong>Admins can't find a conversation:</strong> check ⚙ › 🔑 Sign-in › <strong>Admins can read all conversations</strong>. When it's off, Admins only see chats they are in. The sign-in screen and ℹ️ About say which way it is set.</li>
 <li><strong>MeshCore says 🔴 Not connected: nothing is listening on 172.…:4404:</strong> the MeshCore bridge isn't running, or the port isn't 4404. Check it:

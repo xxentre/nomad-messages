@@ -1,7 +1,7 @@
-/* Nomad Messages 1.2.0 — web app (also runs inside N-Messages for Android and N-Messages for Mac). No outside libraries; works offline on nomad1. */
+/* Nomad Messages 1.2.1 — web app (also runs inside N-Messages for Android and N-Messages for Mac). No outside libraries; works offline on nomad1. */
 (function () {
 'use strict';
-var VERSION = '1.2.0';
+var VERSION = '1.2.1';
 // 1.1.1: the Admin setting "Admins can read all conversations" (on to start). x = the /api/public answer or S.settings.
 function adminReadsAll(x) { x = x || (S && S.settings) || {}; return x.admin_read_all !== false; }
 function adminRuleText(x) { return adminReadsAll(x) ? 'Admins can read all conversations on this server.' : "🔒 Admins can't open chats they aren't in. Only the people in a chat can read it."; }

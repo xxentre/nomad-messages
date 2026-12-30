@@ -1,4 +1,4 @@
-/* Nomad Messages 1.2.0 — Help topics (built into the page, so they work offline in N-Messages). */
+/* Nomad Messages 1.2.1 — Help topics (built into the page, so they work offline in N-Messages). */
 window.NM_HELP = [
 { id: 'convs', title: 'Conversations: Everyone, direct messages, groups', words: 'chat new group dm direct pin mute leave members add remove delete',
   html: '<ul><li><b>Everyone</b> is a group chat with every person in it. It makes itself.</li>' +
