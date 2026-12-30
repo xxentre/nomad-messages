@@ -12,8 +12,8 @@ Each new version arrives as **nomad-messages-X.Y.Z.zip**. To publish it, after i
 
 ## Which number goes up (Semantic Versioning)
 
-- **PATCH** (1.1.2 → 1.1.3): fixes only.
-- **MINOR** (1.1.2 → 1.2.0): new features that keep working with existing installs and data.
+- **PATCH** (1.2.0 → 1.2.1): fixes only.
+- **MINOR** (1.2.0 → 1.3.0): new features that keep working with existing installs and data.
 - **MAJOR** (1.x → 2.0.0): a change that needs something more from people updating, beyond the usual steps (for example, data that must be converted).
 
 nomad-mesh-bridge keeps its own version (`VERSION` in `mesh-bridge/bridge.py`); the directions say when it needs updating.

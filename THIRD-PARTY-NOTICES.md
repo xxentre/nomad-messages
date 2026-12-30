@@ -11,4 +11,6 @@ Nomad Messages' own code is under the MIT license (see LICENSE). It includes the
 
 Nomad Messages has no other dependencies: the server and nomad-mesh-bridge use only Python's standard library, and the Docker images are built on the official `python:3.12-slim` image.
 
-Meshtastic® is a registered trademark of Meshtastic LLC. Nomad Messages is not affiliated with or endorsed by Meshtastic LLC or Project NOMAD.
+Nomad Messages talks to MeshCore radios using MeshCore's published companion protocol (MeshCore is MIT-licensed; no MeshCore code is included).
+
+Meshtastic® is a registered trademark of Meshtastic LLC. Nomad Messages is not affiliated with or endorsed by Meshtastic LLC, the MeshCore project or Project NOMAD.

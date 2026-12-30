@@ -1,10 +1,12 @@
-# Nomad Messages 1.1.2: Build and Install on nomad1
+# Nomad Messages 1.2.0: Build and Install on nomad1
 
 Nomad Messages is a private chat app for your family or group. It runs on nomad1, so it needs no internet. Messages show up on every device on your network within about a second.
 
 You can send text, **pictures** (up to 6 per message) and **emojis**. There is an **Everyone** chat with all people in it, plus **direct messages** between two people and **group chats**. You can also reply, react with an emoji, edit or delete a message, see who has read it, and search.
 
-**New in 1.1.2: your radios on Nomad Navigator's map.** Nomad Messages now keeps the position reports your Meshtastic radios send, and can share them with **Nomad Navigator** (port 8590), protected by a key you paste in both apps. **⚙ › 📡 Meshtastic › Radios** gets a **Position** column, and the new box **🧭 Share radio positions with Nomad Navigator** turns sharing on. Nothing is shared until an Admin turns it on. See **Step 10j** and **Changes in 1.1.2** below. The bridge doesn't change (it stays 1.0.1).
+**New in 1.2.0: MeshCore radios, alongside Meshtastic.** Nomad Messages can now use a **MeshCore** base radio as well as (or instead of) a **Meshtastic** one. ⚙ › 📡 Radios › Meshtastic is now **⚙ › 📡 Radios**, with a **Meshtastic** box and a **MeshCore** box, each with its own **Use this radio** tick box: use one, both or neither. Your Meshtastic setup carries over as it is. When a chat uses both networks, a message from a radio on one is **passed on to the other**. New **🔁 Catch-up** (off to start) sends a radio that comes back in range the messages it missed. Help has 5 new topics. See **Step 10B (MeshCore)**, **Step 10C (Catch-up)** and **Changes in 1.2.0** below. The bridge doesn't change (it stays 1.0.1), and MeshCore uses a second copy of it.
+
+**In 1.1.2: your radios on Nomad Navigator's map.** Nomad Messages now keeps the position reports your Meshtastic radios send, and can share them with **Nomad Navigator** (port 8590), protected by a key you paste in both apps. **⚙ › 📡 Radios › Meshtastic › Radios** gets a **Position** column, and the new box **🧭 Share radio positions with Nomad Navigator** turns sharing on. Nothing is shared until an Admin turns it on. See **Step 10j** and **Changes in 1.1.2** below. The bridge doesn't change (it stays 1.0.1).
 
 **In 1.1.1** (three changes; see **Changes in 1.1.1** below):
 - **Group replies from a radio reach everyone's radio.** In a group set to "Send to each member's own radio", a reply someone sends from their radio is passed on to every other member's radio as `[Camping] Dad: …`, each one encrypted for that radio only. Everyone in the group sees every reply, in the app or on their radio.
@@ -30,7 +32,7 @@ Every person has their own **PIN**. Each person has a **"No PIN for this person"
 ## App info for Nomad
 | Field | Value |
 |---|---|
-| Docker Image | `local/nomad-messages:1.1.2` |
+| Docker Image | `local/nomad-messages:1.2.0` |
 | Display name | `Nomad Messages` |
 | Category | `Productivity` |
 | Icon | `Notes` |
@@ -41,10 +43,11 @@ Every person has their own **PIN**. Each person has a **"No PIN for this person"
 - `Dockerfile` (8 lines).
 - `server.py`, which is the whole server in one file. It uses only Python's built-in library, so there is no `pip install`.
 - `public/`, which holds the web page: `index.html`, `app.js`, `app.css`, `emoji.js` (the built-in emoji list, so emojis work offline), `help.js` (the Help topics, so Help works offline), `qr.js` (makes the QR code on nomad1, no internet needed; the free MIT-licensed qrcode-generator library) and `favicon.svg`.
-- `mesh-bridge/` (new in 1.1.0): `bridge.py` and its `Dockerfile` (6 lines) for **nomad-mesh-bridge**, the helper for a USB Meshtastic radio. Built only if you use a radio (Step 10). It is **not** added to Project NOMAD.
+- `mesh-bridge/` (new in 1.1.0): `bridge.py` and its `Dockerfile` (6 lines) for **nomad-mesh-bridge**, the helper for a USB base radio (Meshtastic or MeshCore: it only passes bytes along). Built only if you use a radio (Step 10). It is **not** added to Project NOMAD.
+- The files for GitHub (new in 1.2.0): `README.md`, `LICENSE`, `SECURITY.md`, `THIRD-PARTY-NOTICES.md`, `RELEASING.md`, `.gitignore`, `.gitattributes`, `scripts/check-version.sh` and `.github/`. They're only for the public repository; nomad1 doesn't use them, and Step 1 copies them along harmlessly.
 - These directions twice: as `nomad-messages-build-steps.md`, and as **Nomad Messages - Install Directions.html**. Double-click the HTML file, then use the Copy buttons.
 
-**The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.1.1).** Your people, PINs, conversations, messages, pictures, settings and backups all carry over. **When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.** Step 10 (the radio) is optional, any time later.
+**The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.1.2).** Your people, PINs, conversations, messages, pictures, settings and backups all carry over. **When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.** Step 10 (the radios) is optional, any time later. **Updating from 1.1.2 with a Meshtastic radio:** nothing to redo; your radio settings move into the Meshtastic box.
 
 These files are too big to paste with nano, so copy them with `scp` (Step 1), like you did for Recipe Box and Nomad Docs.
 
@@ -57,12 +60,12 @@ You need two Terminal tabs on the Mac:
 ---
 
 ## Step 1: Unzip and copy to nomad1 (Mac tab)
-Download **nomad-messages-1.1.2.zip** from the chat into Downloads. Then run these in the Mac tab, and enter the admin1 password when asked:
+Download **nomad-messages-1.2.0.zip** from the chat into Downloads. Then run these in the Mac tab, and enter the admin1 password when asked:
 ```bash
 cd ~/Downloads
-rm -rf nm112
-unzip -q nomad-messages-1.1.2.zip -d nm112
-scp -r nm112/nomad-messages admin1@nomad1:~/
+rm -rf nm120
+unzip -q nomad-messages-1.2.0.zip -d nm120
+scp -r nm120/nomad-messages admin1@nomad1:~/
 ```
 Every file should reach **100%**. If you have an older version in `~/nomad-messages` on nomad1, this replaces those files.
 
@@ -75,24 +78,24 @@ ssh admin1@nomad1
 ```bash
 cd ~/nomad-messages
 wc -c Dockerfile server.py public/app.js public/app.css public/emoji.js public/help.js public/qr.js public/index.html mesh-bridge/bridge.py mesh-bridge/Dockerfile
-grep -o 'APP_VERSION = "1.1.2"' server.py
+grep -o 'APP_VERSION = "1.2.0"' server.py
 ```
 You should see these sizes:
 
 | File | Bytes |
 |---|---|
 | `Dockerfile` | 213 |
-| `server.py` | 139881 |
-| `public/app.js` | 214534 |
+| `server.py` | 174619 |
+| `public/app.js` | 222622 |
 | `public/app.css` | 23726 |
 | `public/emoji.js` | 173182 |
-| `public/help.js` | 20590 |
+| `public/help.js` | 30868 |
 | `public/qr.js` | 56694 |
 | `public/index.html` | 498 |
 | `mesh-bridge/bridge.py` | 5737 |
 | `mesh-bridge/Dockerfile` | 190 |
 
-The last line should be `APP_VERSION = "1.1.2"`. If anything is different, run Step 1 again.
+The last line should be `APP_VERSION = "1.2.0"`. If anything is different, run Step 1 again.
 
 ## Step 4: Make the data folder (SSH tab, new install only)
 ```bash
@@ -103,25 +106,25 @@ sudo ls -ld /opt/project-nomad/storage/nomad-messages
 ## Step 5: Build the image (SSH tab)
 ```bash
 cd ~/nomad-messages
-sudo docker build -t local/nomad-messages:1.1.2 .
+sudo docker build -t local/nomad-messages:1.2.0 .
 ```
-Wait for `naming to docker.io/local/nomad-messages:1.1.2` (or `Successfully tagged local/nomad-messages:1.1.2`).
+Wait for `naming to docker.io/local/nomad-messages:1.2.0` (or `Successfully tagged local/nomad-messages:1.2.0`).
 
 ## Step 6 (optional): Quick test (SSH tab)
 If Nomad Messages is already running in Nomad, stop it first, because the test uses the same port.
 ```bash
-sudo docker run --rm -p 8580:8580 -v /opt/project-nomad/storage/nomad-messages:/app local/nomad-messages:1.1.2
+sudo docker run --rm -p 8580:8580 -v /opt/project-nomad/storage/nomad-messages:/app local/nomad-messages:1.2.0
 ```
-You should see `Nomad Messages 1.1.2 listening on port 8580 (data in /app)`. Open **http://nomad1:8580** in Firefox. The tab should say **Nomad Messages**. Press **Ctrl+C** in the SSH tab to stop the test.
+You should see `Nomad Messages 1.2.0 listening on port 8580 (data in /app)`. Open **http://nomad1:8580** in Firefox. The tab should say **Nomad Messages**. Press **Ctrl+C** in the SSH tab to stop the test.
 
 ## Step 7: Add or update the app in Project NOMAD (Firefox)
 1. Open **http://nomad1:8080**.
-2. **New install:** open the custom app / Add App form. **Updating:** edit **Nomad Messages** and change only the Docker Image to `local/nomad-messages:1.1.2`.
+2. **New install:** open the custom app / Add App form. **Updating:** edit **Nomad Messages** and change only the Docker Image to `local/nomad-messages:1.2.0`.
 3. Enter the values below. Each one can be copied.
 
 **Docker Image:**
 ```
-local/nomad-messages:1.1.2
+local/nomad-messages:1.2.0
 ```
 **Display name:**
 ```
@@ -156,12 +159,21 @@ container path:
    - give a **starting PIN** (they must change it at their first sign-in), or leave it empty so **they choose their own PIN the first time they sign in**.
 
 ## Step 9: Each device
-1. Open **http://nomad1:8580** and bookmark it. After an update, press **Cmd+Shift+R** (Mac) or **Ctrl+Shift+R** (Windows) once to load the new version. The bottom of ⚙ Settings should say **Nomad Messages 1.1.2**.
+1. Open **http://nomad1:8580** and bookmark it. After an update, press **Cmd+Shift+R** (Mac) or **Ctrl+Shift+R** (Windows) once to load the new version. The bottom of ⚙ Settings should say **Nomad Messages 1.2.0**.
 2. **Who's using this device?** Tap your name (and type your PIN if it asks). That browser stays signed in as you until you choose **Switch person** or **Sign out** from your name button (top right).
 3. Click anywhere on the page once so the browser allows message sounds. If you see the yellow **"Click anywhere to turn on message sounds"** bar, click it.
 
-## Step 10 (optional): Add a Meshtastic radio
+## Step 10 (optional): Radios (Meshtastic and/or MeshCore)
 Skip this if you don't have a radio yet. Nomad Messages works the same without one, and you can do this step any time later.
+
+**Which one?** Meshtastic and MeshCore run on the same radios (like your T1000-Es) but **can't talk to each other**, and **each radio runs one of them at a time** (you choose by flashing its firmware). Everyone you want to reach needs the same one. You can use:
+- **Meshtastic only:** Step 10A (what you set up with 1.1.x).
+- **MeshCore only:** Step 10B.
+- **Both:** Step 10A **and** 10B, with **two base radios**, each with its own bridge.
+
+❓ Help › **⚖️ Meshtastic or MeshCore?** compares them. **Step 10C** (Catch-up) works with either.
+
+## Step 10A (optional): Meshtastic radio
 
 **What you need:** a Meshtastic radio for nomad1 (the **base radio**, for example a muzi works SuperBase, RAK WisMesh Pocket v2 or Heltec V4) with a **USB data cable** (some cables only charge), plus an external antenna up high if you have one. Your handheld radios (the T1000-Es) don't plug into anything; each person uses the Meshtastic app on their phone with their own radio.
 
@@ -218,13 +230,13 @@ sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
 ```
 
 ### 10e. Turn it on in Nomad Messages (Firefox, as an Admin)
-1. Open **http://nomad1:8580**, then **⚙ › 📡 Meshtastic**.
-2. Tick **Use a Meshtastic radio**. Leave **Address** as `auto` and **Port** `4403`. Click **Save**.
+1. Open **http://nomad1:8580**, then **⚙ › 📡 Radios**. Open the **📡 Meshtastic** box.
+2. Tick **Use this radio (Meshtastic)**. Leave **Address** as `auto` and **Port** `4403`. Click **Save**.
 3. Within a few seconds the bar shows **🟢 Connected to Camp Base** (your base radio's name) with its firmware and how many radios it has heard. **🔌 Test** checks something answers. **↻ Refresh** updates the bar.
 4. The bridge log now says `connected: 172.…`. If it says `refused …` with the address of Nomad Messages instead, see **Troubleshooting**.
 
 ### 10f. Choose which chats go over the radio
-Still in ⚙ › 📡 Meshtastic, under **💬 Chats**:
+Still in ⚙ › 📡 Radios › Meshtastic, under **💬 Chats**:
 - **Everyone** is set to **Channel 0** (the radio's primary channel) when you first turn it on. If that channel is the public default (LongFast), strangers nearby can read and write in Everyone: pick your **private channel** instead, or **Keep on nomad1 only**.
 - **Groups** stay on nomad1 until you pick **a radio channel** (one chat per channel) or **Send to each member's own radio**.
 - **Direct messages** go to the other person's radio when they have one linked. You can set a DM to **Keep on nomad1 only**.
@@ -234,7 +246,7 @@ You can also change one chat from its **ⓘ** panel › **📡 Meshtastic radio*
 ### 10g. Link each person's radio
 Either way works:
 - **Each person:** ⚙ › 👤 My profile › **📡 My radio › Link my radio** shows a 4-digit code. In the Meshtastic app on their phone (connected to **their** radio), send the code as a **direct message** to **Camp Base**. Their radio answers `✓ Nomad Messages: this radio is now (name).`
-- **An Admin:** ⚙ › 📡 Meshtastic › **📻 Radios**: pick the person beside each radio.
+- **An Admin:** ⚙ › 📡 Radios › Meshtastic › **📻 Radios**: pick the person beside each radio.
 
 A radio that isn't matched shows as its own **📡 person** (for example "Dad T1000 📡") the first time it sends a message. Matching it later moves its messages to the person.
 
@@ -258,25 +270,151 @@ sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
   -p 4403:4403 local/nomad-mesh-bridge:1.0.1
 sudo docker logs nomad-mesh-bridge
 ```
-`echo $RADIO` must show the radio, as in 10b. The log should show `Nomad Mesh Bridge 1.0.1`, `accepting connections from: …` and `radio open`, and within a few minutes `connected: 172.…` (Nomad Messages reconnects by itself; **↻ Refresh** in ⚙ › 📡 Meshtastic to see 🟢). Then remove the old bridge image (see **Cleaning up old versions**).
+`echo $RADIO` must show the radio, as in 10b. The log should show `Nomad Mesh Bridge 1.0.1`, `accepting connections from: …` and `radio open`, and within a few minutes `connected: 172.…` (Nomad Messages reconnects by itself; **↻ Refresh** in ⚙ › 📡 Radios › Meshtastic to see 🟢). Then remove the old bridge image (see **Cleaning up old versions**).
 
 ### 10j. Share radio positions with Nomad Navigator (new in 1.1.2, optional)
 Do this once Nomad Navigator is installed (its own directions, port 8590). Both apps run on nomad1, so nothing else is needed.
 1. **Nomad Navigator:** ⚙ › Admin › 📡 **Radio positions** › **Make one** (next to Shared key), then **📋** to copy it, and **Save**.
 2. **Nomad Messages:** ⚙ › 📡 **Meshtastic**, scroll down to **🧭 Share radio positions with Nomad Navigator**. Paste the key into **Shared key**, tick **Share radio positions with Nomad Navigator**, and press **Save**. (Or press **Make one** here first and paste it into Nomad Navigator instead; what matters is that both have the same key.)
 3. **Nomad Navigator:** leave the address as **auto**, tick **Show radio positions on the map**, and press **Test connection now**. It should say **✅ Connected — 4 radios reporting** (one for each radio that has sent a position, the base radio included if it has one).
-4. The **Position** column in ⚙ › 📡 Meshtastic › 📻 Radios shows when each radio last sent its position, and the 🧭 box shows when Nomad Navigator last asked.
+4. The **Position** column in ⚙ › 📡 Radios › Meshtastic › 📻 Radios shows when each radio last sent its position, and the 🧭 box shows when Nomad Navigator last asked.
 
 **If a radio has no position (—):** it has no GPS fix yet (take it outside for a few minutes), its position is turned off, or it shares only a rough position. In the Meshtastic app for that radio: **Position** › turn on GPS / smart position, and set a broadcast interval (15 minutes is the Meshtastic default; shorter moves the dot more often but uses more airtime and battery). On your private channel, set **Position precision** to full. A radio without GPS can use its phone's location (Meshtastic app › share phone location) or a fixed position.
 
 If Nomad Navigator says **“Nomad Messages refused the key”**: the keys differ, or the box in step 2 isn't ticked.
 
+## Step 10B (optional): MeshCore radio
+**What you need:**
+- A **base radio for nomad1** with MeshCore's **Companion USB** firmware (for example a RAK WisMesh, Heltec V4 or muzi works SuperBase; check the MeshCore Web Flasher lists it), with a **USB data cable** (some cables only charge).
+- **People's radios** (for example your T1000-Es) with MeshCore's **Companion Bluetooth** firmware, and the **MeshCore** app on each phone.
+- **Chrome or Edge** on the Mac for flashing (Firefox can't talk to USB devices). The radios stay usable: you can flash Meshtastic back later the same way.
+
+**Only one base radio, switching it from Meshtastic to MeshCore?** Flash it as in 10B-1, then skip 10B-3 and 10B-4: your existing bridge on port **4403** works for MeshCore too. In 10B-5, untick Meshtastic first, then set MeshCore's port to **4403**.
+
+### 10B-1. Flash the radios (Mac, Chrome or Edge)
+1. Plug a radio into the Mac with the USB cable. Open **https://flasher.meshcore.co.uk** in **Chrome** or **Edge**.
+2. Pick the radio (for the T1000-E: **Seeed Studio SenseCAP T1000-E**, in the Community Firmware group).
+3. Choose the firmware:
+   - **people's radios:** **Companion Bluetooth**;
+   - **the base radio:** **Companion USB**.
+4. Press **Flash** (pick the radio's port when Chrome asks), and keep the cable in until it's done. If the flasher offers **Erase**, use it first when switching from Meshtastic.
+5. Do the same for each radio.
+
+### 10B-2. Set up the radios
+- **People's radios (phone):** open the **MeshCore** app and connect to the radio by Bluetooth (the PIN is **123456** unless the radio shows another). Set a **name** (for example `Dad T1000`). Set the **radio settings** for your area (the app's **USA** preset). In Channels, add your family's **private channel** (share it by QR code), or a hashtag channel with a name that's hard to guess (for example `#banes-camp`). Turn on sharing your **location** in Adverts if you want the radio on Nomad Navigator's map.
+- **The base radio (Mac):** a Companion USB radio has no Bluetooth, so set it up over the cable. Plug it into the Mac and open the **MeshCore** app for Mac, or the MeshCore web app in Chrome (both linked from **https://meshcore.co.uk**), and connect by **USB / Serial**. Set:
+  - its **name** (for example `Camp Base`);
+  - the **same radio settings** as the other radios;
+  - the **same private channel**.
+- **Every radio must use the same frequency, bandwidth, spreading factor and coding rate.** Once it's connected, ⚙ › 📡 Radios › MeshCore shows the base radio's settings, so you can compare.
+- Then **unplug the base radio from the Mac** and plug it into one of nomad1's USB ports.
+
+### 10B-3. Find the MeshCore radio on nomad1 (SSH tab)
+```bash
+ls -l /dev/serial/by-id/
+```
+You should see a line for each radio plugged into nomad1, ending in `-> ../../ttyACM0` (or `ttyUSB0`, `ttyACM1` …).
+- **With a Meshtastic base radio plugged in too**, find which line is new: unplug the MeshCore radio, run `ls -l /dev/serial/by-id/` again, and plug it back in. The line that disappeared and came back is the MeshCore radio.
+- Then keep its name (copy the whole name from the listing, for example `usb-RAKwireless_WisCore_RAK4631_Board_ABC123-if00`):
+```bash
+RADIO_MC=/dev/serial/by-id/PASTE-THE-NAME-HERE
+echo $RADIO_MC
+```
+- **With only the MeshCore radio plugged in**, you can use:
+```bash
+RADIO_MC=/dev/serial/by-id/$(ls /dev/serial/by-id/ | head -1)
+echo $RADIO_MC
+```
+`echo` must show the MeshCore radio's line.
+
+### 10B-4. Start a second bridge for MeshCore (SSH tab, once)
+It's the same nomad-mesh-bridge (it only passes bytes along). This copy is called **nomad-mesh-bridge-meshcore** and uses port **4404** on nomad1:
+```bash
+cd ~/nomad-messages/mesh-bridge
+sudo docker build -t local/nomad-mesh-bridge:1.0.1 .
+sudo docker run -d --name nomad-mesh-bridge-meshcore --restart unless-stopped \
+  --device $RADIO_MC:/dev/meshradio \
+  -p 4404:4403 local/nomad-mesh-bridge:1.0.1
+```
+(If you already built the bridge in 10c, the build just says it's up to date.) Check it:
+```bash
+sudo docker ps --filter name=nomad-mesh-bridge --format '{{.Names}}  {{.Status}}'
+sudo docker logs nomad-mesh-bridge-meshcore
+```
+You should see `nomad-mesh-bridge-meshcore  Up …` (and `nomad-mesh-bridge  Up …` if Meshtastic is on too), and in the log `radio open`.
+
+### 10B-5. Turn it on in Nomad Messages (Firefox, as an Admin)
+1. Open **http://nomad1:8580**, then **⚙ › 📡 Radios**. Open the **📡 MeshCore** box.
+2. Tick **Use this radio (MeshCore)**. Leave **Address** as `auto` and set **Port** to `4404`. Click **Save**.
+3. Within a few seconds the box shows **🟢 Connected to Camp Base** with its firmware, and the base radio's settings (for example `910.525 MHz · 62.5 kHz · SF7 · CR5`).
+4. The bridge log now says `connected: 172.…`.
+
+### 10B-6. Adverts: let the radios find each other
+A MeshCore radio only knows another radio after hearing its **Advert**.
+1. In ⚙ › 📡 Radios › MeshCore, press **📣 Send an Advert**. That's the base radio announcing itself.
+2. On each person's phone, in the MeshCore app, use **Advert** (choose **Flood** if the base radio is far away).
+3. Each radio then shows in **📻 Radios** (press **↻ Refresh**), and the base radio (`Camp Base`) shows in each phone's Contacts.
+
+### 10B-7. Choose which chats go over MeshCore
+In the MeshCore box, under **💬 Chats**:
+- **Everyone** stays on nomad1 until you pick a channel. That way it never lands on the **Public** channel by mistake: strangers can read Public. Pick your **private channel**.
+- **Groups:** a channel, or **Send to each member's own radio**.
+- **Direct messages** go to the other person's MeshCore radio when they have one linked.
+
+You can also change one chat from its **ⓘ** panel › **📡 Radios**. A chat can use Meshtastic and MeshCore at the same time: then a message from a radio on one network is also sent on the other (❓ › **🔀 Passing messages between networks**).
+
+### 10B-8. Link each person's radio
+Either way works:
+- **Each person:** ⚙ › 👤 My profile › **📡 My radios › Link my radio** shows a 4-digit code. In the MeshCore app, open **Camp Base** in Contacts and send it the code as a message. The radio answers `✓ Nomad Messages: this radio is now (name).`
+- **An Admin:** ⚙ › 📡 Radios › MeshCore › **📻 Radios**: pick the person beside each radio.
+
+A person can have one Meshtastic radio and one MeshCore radio; both show as them.
+
+### 10B-9. Try it
+1. On a phone with the MeshCore app, open the channel linked to Everyone and send `hello from meshcore`. It shows in **Everyone** within a few seconds, with **· 📡** beside the time.
+2. In Nomad Messages, send `hi radio` in Everyone. The phone shows `Camp Base: Mom: hi radio` (MeshCore puts the base radio's name in front of channel messages). The message gets **📡** (channel messages get no delivery confirmation on MeshCore).
+3. Send a direct message to the person whose radio you linked. It arrives as a message from Camp Base, and gets **✓📡** when the radio confirms it.
+4. From the radio, send Camp Base `@Mom on my way` or `#Camping fire at 8`: it lands in that chat.
+
+## Step 10C (optional): Catch-up for radios that come back in range
+Works with Meshtastic and MeshCore. **Off to start.**
+1. ⚙ › 📡 Radios › **🔁 Catch-up**: tick **Catch up radios that come back in range**.
+2. The numbers (change them if you like):
+   - **Away for at least [30] minutes:** a radio counts as away after 30 minutes without being heard. It's also the shortest time between two catch-ups for the same radio.
+   - **At most [10] messages.**
+   - **None older than [2] hours.**
+3. Click **Save**.
+
+When a person's radio is heard again after being away, nomad1 sends it, as direct messages, the radio messages it missed in that person's chats. It starts with `📬 You missed 4 messages`. Messages the radio already confirmed (✓📡) are skipped. If there are more than the limit, it sends the newest ones and ends with `…and 7 more: open Nomad Messages`. Every caught-up message is sent over the air again, so keep the numbers small.
+
 ---
+
+## Changes in 1.2.0 (from 1.1.2)
+- **MeshCore radios.** Nomad Messages can use a **MeshCore** base radio with **Companion USB** firmware, through a second nomad-mesh-bridge on port **4404**.
+  - Direct messages get delivery confirmations (✓📡).
+  - Channels, each member's own radio, `@Name`, `#Group`, replies, the link code, 📡 radio people and the 📡 inbox all work the same as on Meshtastic.
+  - Positions come from Adverts with a location, and are shared with Nomad Navigator like Meshtastic's.
+  - A message holds about 150 bytes, a little less on a channel because the base radio's name goes in front.
+  - **📣 Send an Advert** makes the base radio announce itself.
+  - Everyone is **not** linked to a MeshCore channel to start, so it never lands on the public channel by mistake.
+- **⚙ › 📡 Meshtastic is now ⚙ › 📡 Radios**, with a **Meshtastic** box and a **MeshCore** box. Each has its own **Use this radio** tick box, so you can use either, both or neither. Your Meshtastic settings carry over unchanged.
+- **Passing messages between networks:** when a chat uses both, a message that arrives from a radio on one network is also sent out on the other (never back where it came from).
+- **🔁 Catch-up** (off to start): a radio that comes back in range after being away gets the radio messages it missed, with limits (30 minutes away, at most 10 messages, none older than 2 hours). See Step 10C.
+- **Each person can link one radio on each network** (⚙ › 👤 My profile › 📡 My radios). The 4-digit code works on either network.
+- **Two marks per message** when a chat goes over both networks; hover to see which is which. **Send again** works per network.
+- **❓ Help:**
+  - 5 new topics: MeshCore: setting it up · Adverts · Meshtastic or MeshCore? · Passing messages between networks · Catch-up.
+  - The radio topics are rewritten for both networks.
+  - People, Backups, Simple view and Messages mention the radios.
+  - ℹ️ About shows a line for each radio that's on.
+- **Backups** include the MeshCore settings, its chat choices and radio matches, and catch-up, like Meshtastic's.
+- The **GitHub files** (README, LICENSE, SECURITY and the checks) are now in the zip, for the public repository.
+- The bridge doesn't change (nomad-mesh-bridge 1.0.1). N-Messages (Android 1.0.6, Mac 1.0.2) keep working: they show radio messages without the 📡 marks.
 
 ## Changes in 1.1.2 (from 1.1.1)
 - **Radio positions.** Nomad Messages now keeps each radio's latest position (latitude, longitude, height) from the position reports radios send over the mesh, and from the base radio's list of known radios when it connects. Battery levels now also update from the radios' telemetry reports.
-- **⚙ › 📡 Meshtastic › 📻 Radios** has a new **Position** column: 📍 and how long ago, or — if that radio hasn't sent one.
-- **🧭 Share radio positions with Nomad Navigator** (new box in ⚙ › 📡 Meshtastic): off to start. With a shared key (**Make one**, **📋 Copy**), Nomad Navigator can read the positions over nomad1 (`/api/mesh/positions`; a wrong or missing key is refused). Each radio comes with its matched person's name and color, so the map shows “Dad” in Dad's color. Who can see them is chosen in Nomad Navigator.
+- **⚙ › 📡 Radios › Meshtastic › 📻 Radios** has a new **Position** column: 📍 and how long ago, or — if that radio hasn't sent one.
+- **🧭 Share radio positions with Nomad Navigator** (new box in ⚙ › 📡 Radios › Meshtastic): off to start. With a shared key (**Make one**, **📋 Copy**), Nomad Navigator can read the positions over nomad1 (`/api/mesh/positions`; a wrong or missing key is refused). Each radio comes with its matched person's name and color, so the map shows “Dad” in Dad's color. Who can see them is chosen in Nomad Navigator.
 - Up to **3 days** of each radio's trail is kept, in `data/mesh-positions.json`. Positions are **not in backups** and stay on nomad1. Names and battery are remembered across restarts.
 - **❓ Help:** a new topic **Radio positions on Nomad Navigator's map**.
 - The bridge (nomad-mesh-bridge 1.0.1) and N-Messages (Android 1.0.6, Mac 1.0.2) don't change and keep working with 1.1.2.
@@ -286,7 +424,7 @@ If Nomad Navigator says **“Nomad Messages refused the key”**: the keys diffe
   - **Encrypted over the air:** each copy is a Meshtastic direct message to one radio, encrypted for that radio only (Meshtastic firmware 2.5 or newer on every radio). Radios that pass it along can't read it. On nomad1 it is saved like every other message (and in backups).
   - **Airtime:** each reply sends one radio message per other member with a radio (4 radios in the group → 3 radio messages).
   - The same goes for direct messages: `@Tim …` from Dad's radio reaches Tim's radio too. A direct `#Group` message to the base radio for a group linked to a **channel** is passed on to that channel. Messages heard on a channel aren't sent out again (everyone on the channel already has them).
-- **Admins can read all conversations (on or off).** A new setting in ⚙ › 🔑 Sign-in, **on** to start (the same as before). **Off:** Admins don't see direct messages or groups they aren't in at all: not in the list, search, export, pictures or ⚙ › 📡 Meshtastic, and they can't open, rename or delete them. **On again:** everything is back; nothing is deleted. Changing it (either way) asks for the Admin's PIN, and the sign-in screen and ℹ️ About always say which way it's set. **It is not encryption:** messages are still saved on nomad1 and in backup files.
+- **Admins can read all conversations (on or off).** A new setting in ⚙ › 🔑 Sign-in, **on** to start (the same as before). **Off:** Admins don't see direct messages or groups they aren't in at all: not in the list, search, export, pictures or ⚙ › 📡 Radios › Meshtastic, and they can't open, rename or delete them. **On again:** everything is back; nothing is deleted. Changing it (either way) asks for the Admin's PIN, and the sign-in screen and ℹ️ About always say which way it's set. **It is not encryption:** messages are still saved on nomad1 and in backup files.
 - **nomad-mesh-bridge 1.0.1:** accepts connections only from nomad1 and its Docker apps; others are refused and logged. `ALLOW=` adds a trusted address. Update it with **Step 10i**.
 - **❓ Help:** a new topic **Admins can read all conversations (on or off)**; the Meshtastic topics explain group replies, privacy and the bridge.
 - **N-Messages (Android 1.0.6, Mac 1.0.2) keep working** with 1.1.1, and they follow the new Admin setting (they only ever hold the chats nomad1 lets them see).
@@ -294,7 +432,7 @@ If Nomad Navigator says **“Nomad Messages refused the key”**: the keys diffe
 ## Changes in 1.1.0 (from 1.0.7)
 - **Meshtastic LoRa radios (optional).** A base radio plugged into nomad1 by USB carries chats to people out of Wi-Fi range. They use the Meshtastic app on their phone with their own radio, and they don't need Nomad Messages. See **Meshtastic (LoRa radio)** below.
 - **nomad-mesh-bridge 1.0.0**, a small helper started once from the SSH tab (Step 10), passes the USB radio to Nomad Messages on port 4403.
-- **⚙ › 📡 Meshtastic** (Admins): turn it on, the connection status, which chats go over the radio, the radios heard (with battery and hops), matching radios to people, children's sending, and the reply time.
+- **⚙ › 📡 Radios › Meshtastic** (Admins): turn it on, the connection status, which chats go over the radio, the radios heard (with battery and hops), matching radios to people, children's sending, and the reply time.
 - **⚙ › 👤 My profile › 📡 My radio** (everyone): link your own radio with a 4-digit code, and choose whether your chats also go to your radio.
 - **In each chat:** 📡 under the name of a chat that goes over the radio, a radio counter under the message box (about 200 bytes per radio message), marks beside the time (🕓📡 waiting, 📡 sent, ✓📡 delivered, ⚠️📡 not confirmed: click to send again, 📡✕ stayed on nomad1), and **· 📡** on messages that came in over the radio. The **ⓘ** panel shows how the chat travels; Admins can change it there.
 - **Three new ❓ Help topics** (Meshtastic, Which chats go over the radio, My radio) and a **📡 Meshtastic radio** line in ℹ️ About.
@@ -464,8 +602,8 @@ If Nomad Navigator says **“Nomad Messages refused the key”**: the keys diffe
 
 ---
 
-## Meshtastic (LoRa radio)
-Set up in **Step 10**. Everything here is off until an Admin turns it on in ⚙ › 📡 Meshtastic.
+## Radios: Meshtastic and MeshCore
+Set up in **Step 10**. Everything here is off until an Admin turns a radio on in ⚙ › 📡 Radios. Unless it says otherwise, it works the same on **Meshtastic** and **MeshCore**.
 
 ### How it fits together
 - **The base radio** is plugged into nomad1 by USB. **nomad-mesh-bridge** passes it to Nomad Messages on port 4403.
@@ -474,7 +612,7 @@ Set up in **Step 10**. Everything here is off until an Admin turns it on in ⚙ 
 - The base radio's own Bluetooth stays on, so you can still manage it from the Meshtastic app.
 
 ### Which chats go over the radio
-| Chat | Choices (⚙ › 📡 Meshtastic › Chats, or its ⓘ panel) | Start |
+| Chat | Choices (⚙ › 📡 Radios › Meshtastic › Chats, or its ⓘ panel) | Start |
 |---|---|---|
 | Everyone | Keep on nomad1 only · a radio channel (0–7) | Channel 0 |
 | A group | Keep on nomad1 only · a radio channel · Send to each member's own radio | Keep on nomad1 only |
@@ -502,18 +640,36 @@ Set up in **Step 10**. Everything here is off until an Admin turns it on in ⚙ 
 - The 4-digit code from **Link my radio** links that radio to the person who asked for it.
 
 ### Radios and people
-- **⚙ › 📡 Meshtastic › 📻 Radios** lists every radio the base radio has heard: name, short name, ID (`!a1b2c3d4`), last heard, battery (🔌 = on power), hops, and (1.1.2) when it last sent its **position**.
+- **⚙ › 📡 Radios › Meshtastic › 📻 Radios** lists every radio the base radio has heard: name, short name, ID (`!a1b2c3d4`), last heard, battery (🔌 = on power), hops, and (1.1.2) when it last sent its **position**.
 - **This is:** pick the person. Their radio's messages then show under their name and picture, and their direct messages (and groups set to "each member's own radio") reach it.
 - A radio nobody matched becomes its own **📡 person** the first time it sends a message (for example "Far Away 📡"). It can't sign in, isn't on the sign-in screen or in ⚙ › 👥 People, and is never deleted as unused. You can message it like anyone else. **＋ Make it a full person** keeps it as a real person who can also sign in.
 - Matching a 📡 person to someone later moves its messages and chats to them.
 - **Each person:** ⚙ › 👤 My profile › 📡 My radio: **Link my radio**, **Unlink**, and **Send my chats to my radio too** (on to start).
+
+### MeshCore: what's different
+- **Adverts:** a MeshCore radio is listed (and can get direct messages) only after the base radio heard its Advert. Send one from the MeshCore app; **📣 Send an Advert** in the MeshCore box announces the base radio.
+- **Size:** about **150 bytes** per message (a little less on a channel, because MeshCore puts the base radio's name in front: `Camp Base: Mom: …`).
+- **Confirmations:** direct messages get ✓📡; channel messages stay at 📡 (MeshCore doesn't confirm them).
+- **Channels:** Public (usually channel 0) can be read by everyone; hashtag channels by anyone who guesses the name; private channels only by radios you shared the key with.
+- **Repeaters and room servers** show in the 📻 Radios list; you don't need to match them to anyone.
+
+### Both networks at once
+- A chat can use Meshtastic **and** MeshCore. Messages written in the app go out on both.
+- A message that arrives from a radio on one network is **passed on to the other** (as `Name: message`), never back to the network it came from, and never passed on twice.
+- Each message can then show two marks; hover to see which network each is.
+- Each person can have one radio on each network.
+
+### Catch-up (both networks)
+See **Step 10C**. Off to start. A linked radio heard again after being away gets the radio messages it missed, as direct messages, with limits.
 
 ### Privacy
 - Everything on a radio channel can be read by anyone with that channel's key. The public default channel's key is known to everyone.
 - Direct messages between radios are encrypted for that radio only (firmware 2.5 and newer). That includes group messages sent to **each member's own radio**, and replies passed on to the other members (1.1.1): each copy is encrypted for one radio.
 - **On nomad1**, every message is saved like any other (and in backups). Admins can read every conversation unless **Admins can read all conversations** is turned off (see **Who sees what**).
 - **Radio positions** (1.1.2) stay on nomad1. Only an app with the shared key (Nomad Navigator) can read them, and only after an Admin ticks **Share radio positions with Nomad Navigator**. Positions sent on a channel can be read by anyone with that channel's key, the same as messages.
-- **The bridge** (1.0.1 and newer) only lets Docker apps on nomad1 use the base radio, so another computer on your network can't connect to it and read or send radio messages.
+- **The bridge** (1.0.1 and newer) only lets Docker apps on nomad1 use the base radio, so another computer on your network can't connect to it and read or send radio messages. That goes for both bridges.
+- **MeshCore:** channel encryption is AES-128 (Meshtastic's is AES-256); direct messages are encrypted for one contact.
+- **Catch-up and passing messages on** send messages over the air again. A message passed from a private Meshtastic channel to a MeshCore channel can be read by anyone with that MeshCore channel's key.
 
 ## PINs and signing in
 
@@ -546,7 +702,7 @@ In **⚙ › 🔑 Sign-in**:
 - **Members** see only the conversations they are in.
 - **Admins (⭐)**: it depends on the setting **⚙ › 🔑 Sign-in › Admins can read all conversations**:
   - **On (to start): Admins see every conversation.** Their list has an extra section, **⭐ All conversations (Admin)**, with every direct message and group they're not in. Opening one shows a grey bar: **"Viewing as Admin — read-only."** Admins can't send or react there, and they don't show in "Seen by" or mark messages as read. They can still delete a message or picture. The sign-in screen and ℹ️ About say **"Admins can read all conversations on this server."**
-  - **Off: Admins see only the conversations they are in, like everyone else.** Direct messages and groups they aren't in don't show at all: no ⭐ All conversations section, nothing in search (the **All conversations (Admin)** box is gone), and they can't be opened, exported, renamed or deleted by an Admin, or chosen in ⚙ › 📡 Meshtastic. The sign-in screen and ℹ️ About say **"🔒 Admins can't open chats they aren't in. Only the people in a chat can read it."**
+  - **Off: Admins see only the conversations they are in, like everyone else.** Direct messages and groups they aren't in don't show at all: no ⭐ All conversations section, nothing in search (the **All conversations (Admin)** box is gone), and they can't be opened, exported, renamed or deleted by an Admin, or chosen in ⚙ › 📡 Radios › Meshtastic. The sign-in screen and ℹ️ About say **"🔒 Admins can't open chats they aren't in. Only the people in a chat can read it."**
   - **Changing it** (either way) shows a warning and asks for your Admin PIN. Turning it back **on** shows everything again; nothing is deleted. The change is written in the app's log.
   - **It is not encryption.** The messages are still saved on nomad1 and in the backup files, so anyone who can log in to nomad1 itself (SSH), or has a backup file, can still read them. Exports by an Admin (**Export ▾ › Full backup**) still contain everything. Keep nomad1's password and your backup files safe.
   - The 📡 (name) radio inbox chats always include the Admins, so Admins see those either way.
@@ -596,7 +752,7 @@ Turn it on with the **Simple view** checkbox beside a person in **⚙ › 👥 P
 You don't have to build N-Messages. Without it, Nomad Messages works fully in any browser (computers, phones and tablets), and nothing mentions Android: no Get N-Messages box or menu item, no Android row in About, no 📦 Android app tab, no Android Help topic, and http://nomad1:8580/android says "Not found". If you build N-Messages later, all of it appears by itself. (The empty folder `/opt/project-nomad/storage/nomad-messages/android` is still made; it's where the app goes.)
 
 ## N-Messages (Android app)
-N-Messages is Nomad Messages on Android phones and tablets, with notifications when the app is closed, Reply and Mark as read on the notification, and everything kept on the phone so it works away from home. It's built on nomad1 with the N-Checklist builder; see **N-Messages - Install Directions.html** in `n-messages-1.0.4.zip`. Install this server update (1.1.2) first. **N-Messages 1.0.6** fixes the app checking nomad1 many times a second after anyone typed; 1.0.5 fixed reaction notifications disappearing; 1.0.4 notifies you when someone reacts to your message; 1.0.3 showed reactions inside the bubble; 1.0.2 added Simple view and is remembered by nomad1 even after it's reinstalled. **N-Messages 1.0.1** adds custom notification sounds: N-Messages sounds, your 🎵 My sounds from nomad1, any sound on the phone or an audio file, Silent or Vibrate only, per phone and per chat.
+N-Messages is Nomad Messages on Android phones and tablets, with notifications when the app is closed, Reply and Mark as read on the notification, and everything kept on the phone so it works away from home. It's built on nomad1 with the N-Checklist builder; see **N-Messages - Install Directions.html** in `n-messages-1.0.4.zip`. Install this server update (1.2.0) first. **N-Messages 1.0.6** fixes the app checking nomad1 many times a second after anyone typed; 1.0.5 fixed reaction notifications disappearing; 1.0.4 notifies you when someone reacts to your message; 1.0.3 showed reactions inside the bubble; 1.0.2 added Simple view and is remembered by nomad1 even after it's reinstalled. **N-Messages 1.0.1** adds custom notification sounds: N-Messages sounds, your 🎵 My sounds from nomad1, any sound on the phone or an audio file, Silent or Vibrate only, per phone and per chat.
 
 ## Message cleanup (Admins)
 **⚙ › 🧹 Message cleanup** deletes old messages and pictures automatically, for everyone, to save space.
@@ -646,8 +802,8 @@ data/messages.json   people (scrambled PINs), conversations, messages, reactions
 data/pictures/       pictures (each one full size plus a small thumbnail)
 data/sessions.json   which browsers and phones are signed in (not in backups)
 data/server.json     this server's hidden ID, used by N-Messages (not in backups)
-data/mesh-positions.json  the radios' latest positions and 3-day trails (1.1.2, not in backups)
-                     (radio settings, radio matches and messages waiting for the radio are in messages.json)
+data/mesh-positions.json  the radios' latest positions and 3-day trails, both networks (not in backups)
+                     (radio settings, radio matches, catch-up and messages waiting for either radio are in messages.json)
 data/sounds/         everyone's own sounds (My sounds)
 android/             the N-Messages app (APK) and its change log, offered at /android
 backups/             automatic and manual backups (.zip)
@@ -660,6 +816,7 @@ Backup file names use UTC time (7 hours ahead of Arizona). The app itself shows 
 - Live messaging works for devices that can reach nomad1 (your network).
 - In a browser, sounds and the unread number work only while Nomad Messages is open in a tab. For notifications with the app closed, use **N-Messages** on Android.
 - If Wi-Fi drops, the dot turns red and the app keeps retrying. A message that couldn't be sent stays in the box so you can press Send again.
+- **MeshCore:** one base radio. About 150 bytes per radio message. Direct messages only reach radios the base radio has as contacts (heard their Advert). Only one program at a time can use its bridge's port (4404).
 - **Meshtastic:** one base radio. About 200 bytes per radio message; pictures, edits, deletes and reactions don't go over the radio. LoRa is slow and shared with everyone nearby, so keep radio chats short. Only one program at a time can use the bridge's port 4403. The bridge (1.0.1) refuses other computers on the network unless you add them with `ALLOW=`; a computer you allow pushes Nomad Messages off until it reconnects (within a few minutes).
 
 ## Updating later (when a new version comes)
@@ -683,7 +840,14 @@ RADIO=/dev/serial/by-id/$(ls /dev/serial/by-id/ | head -1); echo $RADIO
 sudo docker rm -f nomad-mesh-bridge
 sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped --device $RADIO:/dev/meshradio -p 4403:4403 local/nomad-mesh-bridge:A.B.C
 ```
-Nomad Messages reconnects to the radio by itself.
+For the **MeshCore** bridge, use its own name, port and radio (see 10B-3 for `RADIO_MC`):
+```
+sudo docker rm -f nomad-mesh-bridge-meshcore
+sudo docker run -d --name nomad-mesh-bridge-meshcore --restart unless-stopped --device $RADIO_MC:/dev/meshradio -p 4404:4403 local/nomad-mesh-bridge:A.B.C
+```
+With **two** base radios plugged in, set `RADIO=` and `RADIO_MC=` by hand (10B-3): `ls … | head -1` would pick only the first one.
+
+Nomad Messages reconnects to the radios by itself.
 
 ## Cleaning up old versions
 After an update works, remove the old version so it doesn't take up space. Your messages, people, settings, backups and the signing key are never touched.
@@ -697,7 +861,7 @@ sudo docker images local/nomad-messages
 ```
 The first line must show the newest version (`Up`). Then remove each older version listed, for example:
 ```bash
-sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/nomad-messages:1.0.2 local/nomad-messages:1.0.3 local/nomad-messages:1.0.4 local/nomad-messages:1.0.5 local/nomad-messages:1.0.6 local/nomad-messages:1.0.7 local/nomad-messages:1.1.0 local/nomad-messages:1.1.1
+sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/nomad-messages:1.0.2 local/nomad-messages:1.0.3 local/nomad-messages:1.0.4 local/nomad-messages:1.0.5 local/nomad-messages:1.0.6 local/nomad-messages:1.0.7 local/nomad-messages:1.1.0 local/nomad-messages:1.1.1 local/nomad-messages:1.1.2
 sudo docker image prune -f
 ```
 `No such image` for a version you never built is fine. Don't use `docker system prune -a`: it would also remove `local/checklist-android-builder:1.0` and stopped apps' images.
@@ -709,23 +873,33 @@ sudo docker rmi local/nomad-mesh-bridge:1.0.0
 ```
 The first line must show `local/nomad-mesh-bridge:1.0.1   Up …`. `No such image` means it's already gone.
 
-**No longer using a radio:** turn it off in ⚙ › 📡 Meshtastic (untick **Use a Meshtastic radio**, Save), then in the SSH tab:
+**No longer using MeshCore:** untick **Use this radio (MeshCore)** in ⚙ › 📡 Radios and Save, then in the SSH tab:
+```bash
+sudo docker rm -f nomad-mesh-bridge-meshcore
+```
+Keep the `local/nomad-mesh-bridge` image if the Meshtastic bridge still uses it.
+
+**No longer using Meshtastic:** untick **Use this radio (Meshtastic)** in ⚙ › 📡 Radios and Save, then:
 ```bash
 sudo docker rm -f nomad-mesh-bridge
+```
+
+**No radios at all any more:** remove both bridges as above, then the image:
+```bash
 sudo docker rmi local/nomad-mesh-bridge:1.0.1 local/nomad-mesh-bridge:1.0.0
 ```
-Radio messages already in your chats stay.
+Radio messages already in your chats stay either way.
 
 **On the Mac (Mac tab):** delete the older `nomad-messages-*.zip` files and the unzipped `nm1…` folders in Downloads; keep the newest zip.
 
 ## Troubleshooting (SSH tab)
 Check that the app is running:
 ```bash
-sudo docker ps --filter ancestor=local/nomad-messages:1.1.2
+sudo docker ps --filter ancestor=local/nomad-messages:1.2.0
 ```
-Read its log. A good start shows `Nomad Messages 1.1.2 listening on port 8580 (data in /app)`. With the radio on, it also shows `Meshtastic: connected to …`.
+Read its log. A good start shows `Nomad Messages 1.2.0 listening on port 8580 (data in /app)`. With the radio on, it also shows `Meshtastic: connected to …`.
 ```bash
-sudo docker logs $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2)
+sudo docker logs $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0)
 ```
 See what's saved:
 ```bash
@@ -733,11 +907,11 @@ sudo ls -l /opt/project-nomad/storage/nomad-messages/data /opt/project-nomad/sto
 ```
 - **List the people:**
   ```bash
-  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2) python3 /srv/nomad-messages/server.py list-people
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0) python3 /srv/nomad-messages/server.py list-people
   ```
 - **Every Admin forgot their PIN** (or someone needs a reset and no Admin is around): this sets a temporary PIN while the app is running. Put the person's name in the quotes and the temporary PIN after it. It takes up to 5 seconds. They choose a new PIN when they sign in.
   ```bash
-  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2) python3 /srv/nomad-messages/server.py reset-pin "Mom" 2468
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0) python3 /srv/nomad-messages/server.py reset-pin "Mom" 2468
   ```
 - **N-Messages (phone or Mac) stops responding to clicks or taps on the chat list, + New or the name button:** that was the typing-counter problem fixed in 1.0.7. Install 1.0.7 and update N-Messages (Android 1.0.6, Mac 1.0.1). Until then, restarting Nomad Messages helps until the next person types:
   ```bash
@@ -753,18 +927,30 @@ sudo ls -l /opt/project-nomad/storage/nomad-messages/data /opt/project-nomad/sto
   ```
   - `radio not found … exiting` (and Status `Restarting`): the radio is unplugged, or it came back under another name. Plug it in and check `ls -l /dev/serial/by-id/`. If the name changed, start the bridge again (10b and 10d, after `sudo docker rm -f nomad-mesh-bridge`).
   - `No such container`: do Step 10d.
-- **🔴 Not connected: … didn't answer** (or a timeout): something else is on port 4403, or the address isn't `auto`. Set **Address** to `auto` and **Port** to `4403` and Save. To check from nomad1: `sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2) python3 -c "import socket;socket.create_connection(('172.17.0.1',4403),3);print('ok')"`.
-- **Connected, but nothing comes in from the other radios:** all radios must have the same **region**, **LoRa preset** and **channel** (name and key) as the base radio. In the Meshtastic app on a T1000-E phone, check the base radio shows in the node list. In ⚙ › 📡 Meshtastic › 💬 Chats, check that channel is linked to a chat.
+- **🔴 Not connected: … didn't answer** (or a timeout): something else is on port 4403, or the address isn't `auto`. Set **Address** to `auto` and **Port** to `4403` and Save. To check from nomad1: `sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0) python3 -c "import socket;socket.create_connection(('172.17.0.1',4403),3);print('ok')"`.
+- **Connected, but nothing comes in from the other radios:** all radios must have the same **region**, **LoRa preset** and **channel** (name and key) as the base radio. In the Meshtastic app on a T1000-E phone, check the base radio shows in the node list. In ⚙ › 📡 Radios › Meshtastic › 💬 Chats, check that channel is linked to a chat.
 - **The bridge log keeps saying `connected` and `disconnected`:** another program you allowed with `ALLOW=` (for example the Meshtastic app on a computer) is using the bridge. Only one program can use it at a time. Disconnect the other one.
 - **The bridge log says `refused 192.168.…`:** a computer on your network tried to use the base radio, and the bridge turned it away (1.0.1). That's expected. To allow a computer you trust, see **10d** (`ALLOW=`).
 - **The bridge log says `refused` with the address of Nomad Messages itself** (Meshtastic stays 🔴 and the log shows `refused 10.…` or `refused 192.168.…` every minute): your Docker uses other addresses than `172.16–31.x.x`. Find Nomad Messages' address, then start the bridge again with it in `ALLOW=`:
   ```bash
-  sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.1.2)
+  sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.0)
   ```
   Use the address shown (for example `ALLOW=10.0.5.3`) in the `docker run` line in 10d.
 - **Admins can't find a conversation:** check ⚙ › 🔑 Sign-in › **Admins can read all conversations**. When it's off, Admins only see chats they are in. The sign-in screen and ℹ️ About say which way it is set.
+- **MeshCore says 🔴 Not connected: nothing is listening on 172.…:4404:** the MeshCore bridge isn't running, or the port isn't 4404. Check it:
+  ```bash
+  sudo docker ps -a --filter name=nomad-mesh-bridge-meshcore --format '{{.Names}}  {{.Status}}'
+  sudo docker logs --tail 20 nomad-mesh-bridge-meshcore
+  ```
+  `No such container`: do Step 10B-4. `radio not found`: plug the radio in and check 10B-3.
+- **MeshCore connects but says "the radio didn't answer", or nothing happens:** the base radio has **Companion Bluetooth** (or repeater) firmware instead of **Companion USB**. Flash Companion USB (10B-1).
+- **⚠️📡 "not a contact on the base radio yet":** that radio's Advert hasn't been heard. Send an Advert from it (MeshCore app › Advert, Flood), then click the mark to send again.
+- **A MeshCore radio isn't in 📻 Radios:** same: send an Advert from it and press ↻ Refresh. Check every radio has the same radio settings (frequency, bandwidth, SF, CR) as the base radio shown in the MeshCore box.
+- **MeshCore channel messages don't arrive:** the radios and the base radio must have the same channel (name **and** key). Check the channel is linked to a chat in the MeshCore box's 💬 Chats.
+- **"Port 4403 is Meshtastic's":** with both on, MeshCore needs its own bridge and port (4404). With only one base radio, untick Meshtastic first.
+- **Catch-up sends nothing:** check it's ticked and saved (⚙ › 📡 Radios › 🔁 Catch-up), the radio is linked to a person, and the radio was away at least as long as "Away for at least". Messages it already confirmed are skipped.
 - **The base radio is plugged in but `ls /dev/serial/by-id/` shows nothing:** try a different USB cable (charge-only cables have no data wires) or another USB port, and check `sudo dmesg | tail`. In the Meshtastic app, check **Settings › Device › Serial** is on for the base radio.
-- **⚠️📡 on messages to one person:** their radio wasn't heard (out of range, off, or no route). Hover for the reason; click the mark to send it over the radio again. ⚙ › 📡 Meshtastic › 📻 Radios shows when each radio was last heard and how many hops away.
+- **⚠️📡 on messages to one person:** their radio wasn't heard (out of range, off, or no route). Hover for the reason; click the mark to send it over the radio again. ⚙ › 📡 Radios › Meshtastic › 📻 Radios shows when each radio was last heard and how many hops away.
 - **A radio's message landed in the wrong chat:** a plain reply goes to the chat that last messaged that radio. Start with `@Name` or `#Group` to choose.
 - **No sound:** click anywhere on the page once, check ⚙ › This device › sound isn't **Off**, check the chat's ⓘ panel sound isn't **Off**, and check the conversation isn't 🔕 muted.
 - **"That sound is bigger than 1 MB":** use a shorter sound, or save it as MP3 at a lower quality.

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote
 
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.2.0"
 APP_NAME = "Nomad Messages"
 PORT = int(os.environ.get("PORT", "8580"))
 DATA_ROOT = os.environ.get("DATA_DIR", "/app")
@@ -100,10 +100,23 @@ def fix_state(s):
         c.setdefault("purge_rev", 0)
     if not isinstance(s.get("mesh_out"), list):
         s["mesh_out"] = []
+    if not isinstance(s.get("mc_out"), list):          # 1.2.0: MeshCore send queue
+        s["mc_out"] = []
+    for k in ("radio_seen", "catchup_at"):            # 1.2.0: catch-up
+        if not isinstance(s.get(k), dict):
+            s[k] = {}
     if not isinstance(s["settings"].get("mesh"), dict):
         s["settings"]["mesh"] = mesh_defaults()
     for k, v in mesh_defaults().items():
         s["settings"]["mesh"].setdefault(k, v)
+    if not isinstance(s["settings"]["mesh"].get("catchup"), dict):
+        s["settings"]["mesh"]["catchup"] = mesh_defaults()["catchup"]
+    for k, v in mesh_defaults()["catchup"].items():
+        s["settings"]["mesh"]["catchup"].setdefault(k, v)
+    if not isinstance(s["settings"].get("meshcore"), dict):
+        s["settings"]["meshcore"] = mc_defaults()
+    for k, v in mc_defaults().items():
+        s["settings"]["meshcore"].setdefault(k, v)
     return s
 
 
@@ -731,6 +744,9 @@ def do_restore(path, from_name=None):
     mesh_pkts.clear()
     mesh_rt["gen"] += 1
     mesh_wake.set()
+    mc_acks.clear()
+    mc_rt["gen"] += 1
+    mc_wake.set()
     return safety, info
 
 
@@ -862,7 +878,7 @@ def session_worker():
 # ---------------------------------------------------------------- views for the browser
 def msg_view(m):
     return {k: m.get(k) for k in ("id", "from", "ts", "text", "pics", "reply_to", "edited", "deleted",
-                                  "reactions", "mrev", "deleted_by", "cid", "via", "node", "mesh")}
+                                  "reactions", "mrev", "deleted_by", "cid", "via", "node", "mesh", "mcore")}
 
 
 def conv_summary(c, me):
@@ -894,7 +910,7 @@ def conv_summary(c, me):
             "last_ts": last["ts"] if last else c.get("created", 0), "last_from": last["from"] if last else None,
             "last_id": last["id"] if last else None, "preview": preview, "unread": unread, "member": member,
             "pinned": c["id"] in state["pinned"].get(me["id"], []), "purge_rev": c.get("purge_rev", 0),
-            "count": len(msgs), "mesh": conv_mesh_label(c)}
+            "count": len(msgs), "mesh": conv_mesh_label(c), "mcore": mc_label(c)}
 
 
 def state_view(me):
@@ -930,6 +946,8 @@ def state_view(me):
     out["settings"]["kid_edit_min"] = s.get("kid_edit_min", 15)
     out["my_reacts"] = reactions_for(me, now() - 2 * 86400)
     out["mesh"] = mesh_public()
+    out["mcore"] = mc_public()
+    out["radio_catchup"] = bool(mesh_cfg()["catchup"].get("enabled"))
     if is_simple(me):
         el = emoji_left(me)
         out["kid"] = {"edit_min": s.get("kid_edit_min", 15),
@@ -1139,8 +1157,29 @@ mesh_hints = {}             # node -> last time we sent the @Name/#Group hint
 
 
 def mesh_defaults():
+    """Meshtastic's own settings, plus (1.2.0) the settings both radio networks share:
+    kids_send, reply_min, no_radio_send, share (positions for Nomad Navigator) and catchup."""
     return {"enabled": False, "host": "auto", "port": 4403, "bridge": {}, "radios": {}, "kids_send": False,
-            "reply_min": 60, "no_radio_send": [], "share": {"enabled": False, "key": ""}}
+            "reply_min": 60, "no_radio_send": [], "share": {"enabled": False, "key": ""},
+            "catchup": {"enabled": False, "away_min": 30, "max": 10, "hours": 2}}
+
+
+NETS = ("mt", "mc")                         # 1.2.0: Meshtastic and MeshCore
+NET_NAME = {"mt": "Meshtastic", "mc": "MeshCore"}
+NET_KEY = {"mt": "mesh", "mc": "mcore"}      # where a message keeps its radio marks
+NET_VIA = {"mt": "mesh", "mc": "meshcore"}   # msg["via"] for a message that came in over that network
+
+
+def net_of(nid):
+    return "mc" if str(nid or "").startswith("mc") else "mt"
+
+
+def net_cfg(net):
+    return mc_cfg() if net == "mc" else mesh_cfg()
+
+
+def net_on(net):
+    return bool(net_cfg(net).get("enabled"))
 
 
 def mesh_cfg():
@@ -1245,9 +1284,10 @@ def mesh_frame(payload):
 
 
 # -- talking to the radio
-def mesh_host():
-    m = mesh_cfg()
-    h = (m.get("host") or "auto").strip()
+def mesh_host(h=None):
+    if h is None:
+        h = mesh_cfg().get("host")
+    h = (h or "auto").strip()
     if h.lower() in ("", "auto"):
         try:   # the container's default gateway is the Docker host (nomad1)
             for line in open("/proc/net/route").read().splitlines()[1:]:
@@ -1364,6 +1404,9 @@ def mesh_packet(p):
     port = pb1(d, 1, 0)
     n = mesh_rt["nodes"].setdefault(frm, {"num": frm})
     n["heard"] = int(now())
+    if frm and frm != mesh_rt["my_num"]:
+        with lock:
+            radio_heard(node_id(frm))
     if port == MESH_ROUTING:
         rid = pb1(d, 6, 0)
         err = pb1(pb_parse(pb1(d, 2, b"")), 3, 0) if d.get(2) else 0
@@ -1418,6 +1461,10 @@ def mesh_ack(rid, err):
             mm["err"] = MESH_ERRORS.get(err, "error %d" % err)
         else:
             mm["ok"] = mm.get("ok", 0) + 1
+            if info.get("to"):
+                okto = mm.setdefault("okto", [])
+                if info["to"] not in okto:
+                    okto.append(info["to"])
         done = mm.get("ok", 0) + mm.get("fail", 0)
         if done >= mm.get("n", 1):
             mm["st"] = "fail" if mm.get("fail") else "ok"
@@ -1525,7 +1572,8 @@ def mesh_send_some():
             raise
         mesh_next_send[0] = now() + MESH_GAP
         if m and m.get("mesh"):
-            mesh_pkts[pid] = {"mid": item["mid"], "t": now()}
+            mesh_pkts[pid] = {"mid": item["mid"], "t": now(),
+                              "to": node_id(item["to"]) if item["to"] != MESH_BCAST else ""}
             if m["mesh"].get("st") == "wait":
                 m["mesh"]["st"] = "sent"
                 m["mrev"] = state["rev"] + 1
@@ -1539,30 +1587,46 @@ def mesh_timeouts():
 
 
 # -- people and radios
-def mesh_radios_of(pid):
-    return [nid for nid, p in mesh_cfg()["radios"].items() if p == pid]
+def mesh_radios_of(pid, net=None):
+    """The radios linked to a person: on one network ("mt"/"mc"), or on both (net=None)."""
+    out = []
+    for n in ([net] if net else NETS):
+        try:
+            out += [nid for nid, p in net_cfg(n)["radios"].items() if p == pid]
+        except Exception:
+            pass
+    return out
+
+
+def radio_map(nid):
+    return net_cfg(net_of(nid))["radios"]
 
 
 def mesh_person_for(num, create=True):
-    """The person for a radio: matched person, or a radio-only person (made the first time it talks)."""
-    nid = node_id(num)
-    m = mesh_cfg()
-    p = person(m["radios"].get(nid))
+    """Meshtastic: the person for a radio number."""
+    n = mesh_rt["nodes"].get(num) or {}
+    return radio_person(node_id(num), n.get("long") or "", n.get("short") or "", create)
+
+
+def radio_person(nid, long_name="", short="", create=True):
+    """The person for a radio (either network): matched person, or a radio-only person
+    (made the first time it talks)."""
+    m = radio_map(nid)
+    p = person(m.get(nid))
     if p and not p.get("deleted"):
         return p
     if not create:
         return None
-    n = mesh_rt["nodes"].get(num) or {}
-    name = (n.get("long") or n.get("short") or nid)[:40]
+    name = (long_name or short or nid)[:40]
     if any(x["name"].lower() == name.lower() for x in active_people()):
-        name = ("%s (%s)" % (name, n.get("short") or nid[-4:]))[:40]
+        name = ("%s (%s)" % (name, short or nid[-4:]))[:40]
     used = {x["color"] for x in active_people()}
     p = {"id": new_id(), "name": name, "color": next((c for c in COLORS if c not in used), COLORS[len(state["people"]) % len(COLORS)]),
          "role": "member", "pin_salt": None, "pin_hash": None, "no_pin": True, "created": now(), "last_used": now(),
          "radio_only": nid}
     state["people"].append(p)
-    m["radios"][nid] = p["id"]
-    log("Meshtastic: new radio person %s (%s)" % (name, nid))
+    m[nid] = p["id"]
+    log("%s: new radio person %s (%s)" % (NET_NAME[net_of(nid)], name, nid))
     return p
 
 
@@ -1607,8 +1671,8 @@ def mesh_merge(old, new):
 
 def mesh_match(nid, pid):
     """Admin (or a claim code) says radio nid belongs to person pid ('' = not matched). Lock held."""
-    m = mesh_cfg()
-    cur = person(m["radios"].get(nid))
+    radios = radio_map(nid)
+    cur = person(radios.get(nid))
     if pid == "new":                  # keep the radio-only person, as a real person
         if cur and cur.get("radio_only"):
             cur.pop("radio_only", None)
@@ -1621,18 +1685,17 @@ def mesh_match(nid, pid):
         raise ApiError("Pick a person, not another radio.")
     if not target:
         if cur and not cur.get("radio_only"):
-            m["radios"].pop(nid, None)        # unmatch; the radio becomes radio-only next time it talks
+            radios.pop(nid, None)             # unmatch; the radio becomes radio-only next time it talks
         return None
     if cur and cur["id"] != target["id"] and cur.get("radio_only"):
         mesh_merge(cur, target)
-    m["radios"][nid] = target["id"]
+    radios[nid] = target["id"]
     return target
 
 
 def mesh_person_deleted(p):
-    m = mesh_cfg()
     for nid in mesh_radios_of(p["id"]):
-        m["radios"].pop(nid, None)
+        radio_map(nid).pop(nid, None)
 
 
 # -- which chats go over the radio
@@ -1645,7 +1708,7 @@ def conv_mesh(c):
     if c["type"] == "dm":
         if v == "off":
             return None
-        if any(mesh_radios_of(x) for x in c["members"]):
+        if any(mesh_radios_of(x, "mt") for x in c["members"]):
             return {"mode": "radios"}
         return None
     if not v or v == "off":
@@ -1657,6 +1720,10 @@ def conv_mesh(c):
     return None
 
 
+def conv_net(net, c):
+    return mc_conv(c) if net == "mc" else conv_mesh(c)
+
+
 def conv_mesh_label(c):
     cm = conv_mesh(c)
     if not cm:
@@ -1666,12 +1733,13 @@ def conv_mesh_label(c):
     return {"mode": "radios"}
 
 
-def mesh_split(prefix, text):
-    """Split into parts of at most MESH_PART bytes, never inside a character."""
+def mesh_split(prefix, text, limit=None):
+    """Split into parts of at most limit bytes (MESH_PART for Meshtastic), never inside a character."""
+    limit = limit or MESH_PART
     whole = (prefix + text).encode("utf-8")
-    if len(whole) <= MESH_PART:
+    if len(whole) <= limit:
         return [prefix + text]
-    room = MESH_PART - len(prefix.encode("utf-8")) - len("(10/10) ")
+    room = max(20, limit - len(prefix.encode("utf-8")) - len("(10/10) "))
     parts, cur = [], ""
     for ch in text:
         if len((cur + ch).encode("utf-8")) > room:
@@ -1689,13 +1757,37 @@ def mesh_split(prefix, text):
 
 
 def mesh_outgoing(c, sender, msg, forward=False):
-    """A message was sent in Nomad Messages: queue it for the radio if this chat goes over it. Lock held.
-    forward=True (1.1.1): the message came in from one radio as a direct message; pass it on to the
-    chat's channel or to every other member's radio (never back to the sender's own radio)."""
+    """A message is in a chat: send it over each radio network this chat uses. Lock held.
+    - Sent in Nomad Messages: to every network the chat uses.
+    - forward=True (1.1.1): it came from a radio as a direct message to the base radio; it's also passed
+      on over that same network (the chat's channel, or every other member's radio).
+    - 1.2.0: a message that came in over one network is passed on to the other network, if the chat
+      uses both. It is never sent back to the network it came from (except as above)."""
+    src = {"mesh": "mt", "meshcore": "mc"}.get(msg.get("via"))
+    for net in NETS:
+        if src == net and not forward:
+            continue
+        try:
+            if net == "mc":
+                mc_outgoing(c, sender, msg)
+            else:
+                mt_outgoing(c, sender, msg)
+        except Exception as e:
+            log("%s: couldn't queue a message: %r" % (NET_NAME[net], e))
+
+
+def radio_text(msg):
+    text = (msg.get("text") or "").strip()
+    np_ = len([x for x in msg.get("pics", []) if not x.get("removed")])
+    if np_:
+        text = (text + " " if text else "") + ("[📷 picture]" if np_ == 1 else "[📷 %d pictures]" % np_)
+    return text
+
+
+def mt_outgoing(c, sender, msg):
+    """Meshtastic part of mesh_outgoing. Lock held."""
     cm = conv_mesh(c)
     if not cm or msg.get("deleted"):
-        return
-    if msg.get("via") == "mesh" and not forward:
         return
     m = mesh_cfg()
     if is_simple(sender) and not m.get("kids_send"):
@@ -1714,7 +1806,7 @@ def mesh_outgoing(c, sender, msg, forward=False):
         for pid in c["members"] if c["type"] != "everyone" else []:
             if pid == sender["id"] or pid in m.get("no_radio_send", []):
                 continue
-            nodes = mesh_radios_of(pid)
+            nodes = mesh_radios_of(pid, "mt")
             if not nodes:
                 continue
             nid = nodes[0]
@@ -1767,11 +1859,30 @@ def mesh_queue_reply(num, text):
     q.append({"mid": "", "to": num, "ch": (mesh_rt["nodes"].get(num) or {}).get("ch", 0), "text": text[:MESH_PART]})
 
 
+def radio_reply(nid, text, split=False):
+    """A short direct message from the base radio to one radio, on that radio's network. Lock held."""
+    if net_of(nid) == "mc":
+        parts = mesh_split("", text, MC_PART) if split else [text.encode("utf-8")[:MC_PART].decode("utf-8", "ignore")]
+        for t in parts:
+            state.setdefault("mc_out", []).append({"mid": "", "to": nid, "ch": None, "text": t})
+        mc_wake.set()
+    else:
+        for t in (mesh_split("", text) if split else [text]):
+            mesh_queue_reply(node_num(nid), t)
+
+
 def mesh_incoming(frm, to, ch, text):
-    """A text came in over the radio. Lock held."""
-    m = mesh_cfg()
-    nid = node_id(frm)
+    """Meshtastic: a text came in over the radio. Lock held."""
     direct = to == mesh_rt["my_num"] and to != MESH_BCAST
+    n = mesh_rt["nodes"].get(frm) or {}
+    radio_incoming(node_id(frm), direct, ch, text, n.get("long") or "", n.get("short") or "")
+
+
+def radio_incoming(nid, direct, ch, text, long_name="", short=""):
+    """A text came in over a radio (either network): a direct message to the base radio, or a message
+    heard on channel ch. Lock held."""
+    net = net_of(nid)
+    m = mesh_cfg()
     c = None
     if direct:
         code = re.sub(r"\D", "", text) if re.fullmatch(r"\s*(link\s*)?\d{4}\s*", text, re.I) else ""
@@ -1781,11 +1892,11 @@ def mesh_incoming(frm, to, ch, text):
             mesh_claims.pop(code, None)
             if p and not p.get("deleted"):
                 mesh_match(nid, p["id"])
-                mesh_queue_reply(frm, "✓ Nomad Messages: this radio is now %s." % p["name"])
-                log("Meshtastic: %s linked to %s with a code" % (nid, p["name"]))
+                radio_reply(nid, "✓ Nomad Messages: this radio is now %s." % p["name"])
+                log("%s: %s linked to %s with a code" % (NET_NAME[net], nid, p["name"]))
                 changed()
                 return
-        sender = mesh_person_for(frm)
+        sender = radio_person(nid, long_name, short)
         low = text.lower()
         if text.startswith("@"):
             for p in sorted(active_people(), key=lambda x: -len(x["name"])):
@@ -1811,31 +1922,32 @@ def mesh_incoming(frm, to, ch, text):
             c = mesh_inbox(sender)
             if now() - mesh_hints.get(nid, 0) > 12 * 3600:
                 mesh_hints[nid] = now()
-                mesh_queue_reply(frm, "Nomad Messages: start with @Name for a person or #Group for a group chat.")
+                radio_reply(nid, "Nomad Messages: start with @Name for a person or #Group for a group chat.")
         if not text:
             return
     else:
         key = "ch%d" % ch
-        c = next((x for x in state["conversations"] if m["bridge"].get(x["id"]) == key and x["type"] in ("everyone", "group")), None)
+        bridge = net_cfg(net)["bridge"]
+        c = next((x for x in state["conversations"] if bridge.get(x["id"]) == key and x["type"] in ("everyone", "group")), None)
         if not c:
             return                                  # that channel isn't linked to a chat
-        sender = mesh_person_for(frm)
+        sender = radio_person(nid, long_name, short)
         if c["type"] == "group" and sender["id"] not in c["members"]:
             c["members"].append(sender["id"])
     if direct:
         state.setdefault("mesh_last", {})[nid] = [c["id"], now()]
     msg = {"id": new_id(), "from": sender["id"], "ts": now(), "text": text[:20000], "pics": [],
            "reply_to": None, "edited": False, "deleted": False, "reactions": {}, "mrev": state["rev"] + 1,
-           "cid": None, "via": "mesh", "node": nid}
+           "cid": None, "via": NET_VIA[net], "node": nid}
     state["messages"].setdefault(c["id"], []).append(msg)
     c["last_ts"] = msg["ts"]
     state["reads"].setdefault(c["id"], {})[sender["id"]] = msg["ts"]
-    if direct:
-        # 1.1.1: a reply from one radio also goes to the others in the chat (their own radios, or the
-        # chat's channel). Messages heard on a channel already reached every radio on it.
-        mesh_outgoing(c, sender, msg, forward=True)
-        if c["type"] != "dm":
-            state.setdefault("mesh_last", {})[nid] = [c["id"], now()]
+    # 1.1.1: a direct message to the base radio also goes to the others in the chat on the same network
+    # (their own radios, or the chat's channel). Messages heard on a channel already reached every radio
+    # on it. 1.2.0: either way, it's also passed on to the other network if the chat uses both.
+    mesh_outgoing(c, sender, msg, forward=direct)
+    if direct and c["type"] != "dm":
+        state.setdefault("mesh_last", {})[nid] = [c["id"], now()]
     changed()
 
 
@@ -1866,7 +1978,11 @@ def mesh_on_position(num, pos, heard):
     if t > now() + 600:                          # a radio with a wrong clock
         t = int(now())
     alt = _s64(pos[3][0]) if 3 in pos else None
-    nid = node_id(num)
+    pos_update(node_id(num), lat, lon, alt, t)
+
+
+def pos_update(nid, lat, lon, alt, t):
+    """Keep a radio's latest position and its trail (either network)."""
     old = mesh_pos.get(nid)
     if old and t < old["t"]:
         return                                   # older than what we have
@@ -1904,20 +2020,31 @@ def mesh_positions_list():
     m = mesh_cfg()
     out = []
     for nid, p in mesh_pos.items():
-        num = node_num(nid)
-        n = mesh_rt["nodes"].get(num) or {}
+        net = net_of(nid)
+        if not net_on(net):
+            continue
+        rm = net_cfg(net)["radios"]
+        if net == "mc":
+            num = None
+            n = mc_rt["contacts"].get(nid) or {}
+            n = {"long": n.get("name", ""), "short": ""}
+        else:
+            num = node_num(nid)
+            n = mesh_rt["nodes"].get(num) or {}
         for k in ("long", "short", "battery"):     # remember names and battery for after a restart
             if n.get(k) is not None and n.get(k) != "" and p.get(k) != n[k]:
                 p[k] = n[k]
                 mesh_pos_dirty[0] = True
-        who = person(m["radios"].get(nid))
+        who = person(rm.get(nid))
         if who and who.get("deleted"):
             who = None
         bat = p.get("battery")
+        base = (nid == mc_rt.get("self_id")) if net == "mc" else (num == mesh_rt.get("my_num"))
         out.append({"node": nid, "short": p.get("short", ""), "long": p.get("long", "") or (who["name"] if who else nid),
                     "person": who["name"] if who else "", "color": who.get("color", "") if who else "",
                     "lat": p["lat"], "lon": p["lon"], "alt": p.get("alt"), "battery": bat if bat is not None and bat <= 100 else None,
-                    "time": p["t"], "trail": p.get("trail", []), "base": num == mesh_rt.get("my_num")})
+                    "time": p["t"], "trail": p.get("trail", []), "base": base,
+                    "network": "meshcore" if net == "mc" else "meshtastic"})
     out.sort(key=lambda x: -x["time"])
     return out
 
@@ -1939,6 +2066,8 @@ def mesh_status(admin=False, me_admin=None):
     if admin:
         out["settings"] = {k: m[k] for k in ("enabled", "host", "port", "kids_send", "reply_min")}
         out["settings"]["share"] = dict(m.get("share") or {"enabled": False, "key": ""})
+        out["settings"]["catchup"] = dict(m.get("catchup") or {})
+        out["mc_on"] = bool(mc_cfg().get("enabled"))
         out["positions"] = len(mesh_pos)
         out["share_last"] = mesh_rt.get("share_last", 0)
         out["channels"] = [{"ch": i, "name": mesh_channel_name(i), "role": c.get("role")} for i, c in sorted(mesh_rt["channels"].items())]
@@ -1965,6 +2094,615 @@ def mesh_status(admin=False, me_admin=None):
                          "mode": m["bridge"].get(c["id"]) or ("auto" if c["type"] == "dm" else "off"),
                          "now": conv_mesh_label(c)} for c in state["conversations"] if can_view(c, me_admin)]
     return out
+
+# ---------------------------------------------------------------- MeshCore (LoRa radios), new in 1.2.0
+# The base radio runs MeshCore's "Companion USB" firmware and is reached through a second
+# nomad-mesh-bridge (TCP port 4404 on nomad1). We speak MeshCore's companion protocol: frames to the
+# radio start with '<', frames from the radio with '>', then a 2-byte little-endian length.
+# One command at a time; replies come back in order. Pushes (0x80 and up) can arrive any time.
+MC_PART = 156               # bytes per direct message (MeshCore allows 160)
+MC_GAP = 3.0                # seconds between messages we send
+MC_ACK_MIN, MC_ACK_MAX = 30, 150
+MC_CMD_WAIT = 12            # seconds to wait for the radio to answer a command
+MC_TYPES = {1: "Companion", 2: "Repeater", 3: "Room server", 4: "Sensor"}
+MC_ERRORS = {1: "not supported", 2: "not a contact on the base radio", 3: "the radio is busy (table full)",
+             4: "bad state", 5: "file error", 6: "bad request"}
+
+mc_wake = threading.Event()
+mc_send_lock = threading.Lock()
+mc_rt = {"connected": False, "sock": None, "error": "", "since": 0, "last_packet": 0, "self_id": "", "self_key": "",
+         "name": "", "fw": "", "fw_ver": 0, "max_ch": 8, "contacts": {}, "channels": {}, "addr": "", "gen": 0,
+         "freq": 0, "bw": 0, "sf": 0, "cr": 0}
+mc_acks = {}                # expected ack code -> {mid, to, t, wait}
+mc_cmds = []                # commands waiting to go to the radio: (payload, ctx)
+mc_inflight = [None]        # (payload, ctx, sent_at) of the command the radio is answering
+mc_next_send = [0.0]
+
+
+def mc_defaults():
+    return {"enabled": False, "host": "auto", "port": 4404, "bridge": {}, "radios": {}}
+
+
+def mc_cfg():
+    m = state["settings"].get("meshcore") if state else None
+    if not isinstance(m, dict):
+        if not state:
+            return mc_defaults()
+        m = state["settings"]["meshcore"] = mc_defaults()
+    for k, v in mc_defaults().items():
+        m.setdefault(k, v)
+    return m
+
+
+def mc_id(key_bytes):
+    return "mc-" + bytes(key_bytes[:6]).hex()
+
+
+def mc_name_id(name):
+    """A channel sender we only know by name (no contact on the base radio)."""
+    return "mcn-" + hashlib.sha1(name.strip().lower().encode("utf-8")).hexdigest()[:10]
+
+
+def mc_frame(payload):
+    return b"<" + struct.pack("<H", len(payload)) + payload
+
+
+def mc_cmd(payload, ctx=None):
+    mc_cmds.append((bytes(payload), ctx or {}))
+    mc_wake.set()
+
+
+def mc_pump():
+    """Send the next command if the radio isn't busy with one."""
+    if mc_inflight[0]:
+        if now() - mc_inflight[0][2] > MC_CMD_WAIT:
+            pay, ctx, _ = mc_inflight[0]
+            mc_inflight[0] = None
+            mc_cmd_failed(ctx, "the radio didn't answer")
+        else:
+            return
+    if not mc_cmds or not mc_rt.get("sock"):
+        return
+    pay, ctx = mc_cmds.pop(0)
+    mc_inflight[0] = (pay, ctx, now())
+    with mc_send_lock:
+        mc_rt["sock"].sendall(mc_frame(pay))
+
+
+def mc_cmd_failed(ctx, why):
+    if ctx.get("send"):
+        with lock:
+            mc_mark(ctx["send"], "fail", why)
+
+
+def mc_parse_contact(f):
+    """RESP_CODE_CONTACT / PUSH_CODE_NEW_ADVERT frame -> contact dict."""
+    if len(f) < 148:
+        return None
+    key = bytes(f[1:33])
+    name = f[100:132].split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+    lat, lon = struct.unpack_from("<ii", f, 136)
+    pl = f[35]
+    return {"id": mc_id(key), "key": key.hex(), "type": f[33], "name": name,
+            "hops": None if pl == 0xFF else (pl & 63), "advert": struct.unpack_from("<I", f, 132)[0],
+            "lat": lat / 1e6, "lon": lon / 1e6, "lastmod": struct.unpack_from("<I", f, 144)[0]}
+
+
+def mc_on_contact(ct, live=False):
+    if not ct:
+        return
+    old = mc_rt["contacts"].get(ct["id"], {})
+    if live:
+        ct["heard"] = int(now())
+    else:
+        ct["heard"] = old.get("heard") or (ct["lastmod"] if ct["lastmod"] and ct["lastmod"] <= now() + 600 else 0)
+    mc_rt["contacts"][ct["id"]] = ct
+    if (ct["lat"] or ct["lon"]) and -90 <= ct["lat"] <= 90 and -180 <= ct["lon"] <= 180:
+        t = int(now()) if live else (ct["lastmod"] or ct["advert"] or int(now()))
+        if t > now() + 600:
+            t = int(now())
+        pos_update(ct["id"], ct["lat"], ct["lon"], None, t)
+    if live:
+        with lock:
+            radio_heard(ct["id"])
+
+
+def mc_contact_by_name(name):
+    low = name.strip().lower()
+    for c in mc_rt["contacts"].values():
+        if c.get("name", "").strip().lower() == low:
+            return c
+    return None
+
+
+def mc_contact_by_prefix(prefix_hex):
+    nid = "mc-" + prefix_hex[:12]
+    return mc_rt["contacts"].get(nid), nid
+
+
+def mc_handle(f):
+    if not f:
+        return
+    code = f[0]
+    mc_rt["last_packet"] = now()
+    if code >= 0x80:                                   # pushes
+        if code == 0x83:                               # messages waiting
+            if not any(p[0][:1] == b"\x0a" for p in mc_cmds):
+                mc_cmd(b"\x0a")
+        elif code == 0x82 and len(f) >= 5:             # a direct message was delivered
+            mc_ack(struct.unpack_from("<I", f, 1)[0], True)
+        elif code == 0x8A:                             # a new radio's advert
+            mc_on_contact(mc_parse_contact(f), live=True)
+        elif code in (0x80, 0x81) and len(f) >= 33:    # advert from a known radio / its path changed
+            nid = mc_id(f[1:33])
+            c = mc_rt["contacts"].get(nid)
+            if c:
+                c["heard"] = int(now())
+            with lock:
+                radio_heard(nid)
+            mc_cmd(b"\x1e" + bytes(f[1:33]), {"what": "contact"})   # refresh name, position and hops
+        return
+    cur = mc_inflight[0]
+    ctx = cur[1] if cur else {}
+    done = True
+    if code == 13:                                     # device info
+        mc_rt["fw_ver"] = f[1] if len(f) > 1 else 0
+        if len(f) >= 4 and f[1] >= 3:
+            mc_rt["max_ch"] = max(1, min(40, f[3] or 8))
+        if len(f) >= 80:
+            mc_rt["fw"] = f[60:80].split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+        for i in range(mc_rt["max_ch"]):
+            mc_cmd(bytes([31, i]), {"what": "channel", "ch": i})
+    elif code == 5:                                    # self info
+        if len(f) >= 58:
+            mc_rt["self_key"] = bytes(f[4:36]).hex()
+            mc_rt["self_id"] = mc_id(f[4:36])
+            mc_rt["freq"], mc_rt["bw"] = struct.unpack_from("<II", f, 48)
+            mc_rt["sf"], mc_rt["cr"] = f[56], f[57]
+            mc_rt["name"] = f[58:].split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+            lat, lon = struct.unpack_from("<ii", f, 36)
+            if lat or lon:
+                pos_update(mc_rt["self_id"], lat / 1e6, lon / 1e6, None, int(now()))
+    elif code == 2:                                    # contacts start
+        done = False
+    elif code == 3:                                    # a contact
+        mc_on_contact(mc_parse_contact(f))
+        done = ctx.get("what") != "contacts"
+    elif code == 4:                                    # end of contacts
+        if not mc_rt["connected"]:
+            mc_rt["connected"] = True
+            mc_rt["error"] = ""
+            log("MeshCore: connected to %s (%s), %d contacts" % (mc_rt["name"] or "the base radio", mc_rt["addr"], len(mc_rt["contacts"])))
+            with lock:
+                bump_tick()
+        mc_cmd(b"\x0a")                                # collect anything that came in while we were away
+    elif code == 18:                                   # channel info
+        if len(f) >= 50:
+            i = f[1]
+            name = f[2:34].split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+            secret = bytes(f[34:50])
+            if name or any(secret):
+                mc_rt["channels"][i] = {"name": name or ("Channel %d" % i)}
+            else:
+                mc_rt["channels"].pop(i, None)
+    elif code == 6:                                    # a direct message went out
+        if ctx.get("send") and len(f) >= 10:
+            ack, wait = struct.unpack_from("<II", f, 2)
+            wait = min(MC_ACK_MAX, max(MC_ACK_MIN, wait / 1000.0 * 1.5))
+            mc_acks[ack] = {"mid": ctx["send"]["mid"], "to": ctx["send"]["to"], "t": now(), "wait": wait}
+            with lock:
+                mc_mark(ctx["send"], "sent")
+    elif code == 0:                                    # OK
+        if ctx.get("send"):                            # channel message sent (no delivery confirmation)
+            with lock:
+                mc_mark(ctx["send"], "chsent")
+    elif code == 1:                                    # error
+        err = f[1] if len(f) > 1 else 0
+        if ctx.get("what") == "channel":
+            mc_rt["channels"].pop(ctx.get("ch"), None)
+        elif ctx.get("send"):
+            why = MC_ERRORS.get(err, "error %d" % err)
+            if err == 2:
+                why += " yet: send an Advert from that radio"
+            with lock:
+                mc_mark(ctx["send"], "fail", why)
+    elif code in (16, 7):                              # a direct message
+        mc_on_dm(f, code == 16)
+        mc_cmd(b"\x0a")
+    elif code in (17, 8):                              # a channel message
+        mc_on_channel(f, code == 17)
+        mc_cmd(b"\x0a")
+    elif code in (10, 9, 15):                          # no more messages / time / disabled
+        pass
+    else:
+        done = cur is not None
+    if done:
+        mc_inflight[0] = None
+
+
+def mc_on_dm(f, v3):
+    i = 4 if v3 else 1
+    if len(f) < i + 12:
+        return
+    prefix = bytes(f[i:i + 6]).hex()
+    ttype = f[i + 7]
+    j = i + 12 + (4 if ttype == 2 else 0)
+    if ttype not in (0, 2):
+        return                                         # CLI data from a repeater: not a chat message
+    text = bytes(f[j:]).decode("utf-8", "replace").strip("\0").strip()
+    c, nid = mc_contact_by_prefix(prefix)
+    if c:
+        c["heard"] = int(now())
+    if not text:
+        return
+    with lock:
+        radio_heard(nid)
+        radio_incoming(nid, True, None, text, (c or {}).get("name", ""), "")
+
+
+def mc_on_channel(f, v3):
+    i = 4 if v3 else 1
+    if len(f) < i + 7:
+        return
+    ch = f[i]
+    text = bytes(f[i + 7:]).decode("utf-8", "replace").strip("\0").strip()
+    name, _, body = text.partition(": ")
+    if not body:                                       # no "Name: " in front
+        name, body = "", text
+    name, body = name.strip()[:32], body.strip()
+    if not body or (name and name == mc_rt.get("name")):
+        return
+    c = mc_contact_by_name(name) if name else None
+    nid = c["id"] if c else mc_name_id(name or "someone")
+    if c:
+        c["heard"] = int(now())
+    with lock:
+        radio_heard(nid)
+        radio_incoming(nid, False, ch, body, (c or {}).get("name") or name or "MeshCore radio", "")
+
+
+def mc_mark(item, st, why=""):
+    """Update a message's MeshCore marks. Lock held."""
+    if not item.get("mid"):
+        return
+    cid, m = find_msg(item["mid"])
+    if not m or not m.get("mcore"):
+        return
+    mm = m["mcore"]
+    if st == "sent":
+        if mm.get("st") == "wait":
+            mm["st"] = "sent"
+    elif st == "chsent":
+        mm["chsent"] = mm.get("chsent", 0) + 1
+        if mm.get("st") == "wait":
+            mm["st"] = "sent"
+        mc_done(mm)
+    elif st == "ok":
+        mm["ok"] = mm.get("ok", 0) + 1
+        if item.get("to"):
+            okto = mm.setdefault("okto", [])
+            if item["to"] not in okto:
+                okto.append(item["to"])
+        mc_done(mm)
+    elif st == "fail":
+        mm["fail"] = mm.get("fail", 0) + 1
+        mm["err"] = why
+        mc_done(mm)
+    m["mrev"] = state["rev"] + 1
+    changed()
+
+
+def mc_done(mm):
+    done = mm.get("ok", 0) + mm.get("fail", 0) + mm.get("chsent", 0)
+    if done >= mm.get("n", 1):
+        mm["st"] = "fail" if mm.get("fail") else ("ok" if mm.get("ok") and not mm.get("chsent") else "sent")
+
+
+def mc_ack(code, ok):
+    info = mc_acks.pop(code, None)
+    if not info:
+        return
+    with lock:
+        mc_mark(info, "ok" if ok else "fail", "" if ok else "no delivery confirmation")
+
+
+def mc_timeouts():
+    for k, v in list(mc_acks.items()):
+        if now() - v["t"] > v["wait"]:
+            mc_acks.pop(k, None)
+            with lock:
+                mc_mark(v, "fail", "no delivery confirmation")
+
+
+def mc_send_some():
+    if not mc_rt["connected"] or now() < mc_next_send[0] or mc_inflight[0] or mc_cmds:
+        return
+    with lock:
+        q = state.setdefault("mc_out", [])
+        if not q:
+            return
+        item = q.pop(0)
+        changed()
+    data = item["text"].encode("utf-8")
+    ts = struct.pack("<I", int(now()))
+    if item.get("ch") is not None:                     # channel message: the radio puts its own name in front
+        mc_cmd(bytes([3, 0, item["ch"]]) + ts + data[:MC_PART + 4], {"send": item})
+    else:
+        c, _ = mc_contact_by_prefix(item["to"][3:])
+        if not c:
+            with lock:
+                mc_mark(item, "fail", MC_ERRORS[2] + " yet: send an Advert from that radio")
+            return
+        mc_cmd(bytes([2, 0, 0]) + ts + bytes.fromhex(item["to"][3:15]) + data[:MC_PART + 4], {"send": item})
+    mc_next_send[0] = now() + MC_GAP
+
+
+def mc_worker():
+    backoff = 5
+    while True:
+        m = mc_cfg()
+        if not m.get("enabled"):
+            mc_wake.wait(30)
+            mc_wake.clear()
+            continue
+        host, port = mesh_host(m.get("host")), int(m.get("port") or 4404)
+        mc_rt.update({"addr": "%s:%d" % (host, port), "connected": False, "contacts": {}, "channels": {}, "fw": ""})
+        gen = mc_rt["gen"] = mc_rt["gen"] + 1
+        del mc_cmds[:]
+        mc_inflight[0] = None
+        try:
+            s = socket.create_connection((host, port), timeout=10)
+            s.settimeout(None)
+            mc_rt["sock"] = s
+            mc_rt["since"] = now()
+            buf = bytearray()
+            mc_cmd(bytes([22, 3]))                                   # device query (protocol version 3)
+            mc_cmd(b"\x01" + b"\0" * 7 + b"Nomad Messages")          # app start -> self info
+            mc_cmd(b"\x06" + struct.pack("<I", int(now())))          # set the radio's clock
+            mc_cmd(b"\x04", {"what": "contacts"})                    # contacts
+            last_beat = now()
+            backoff = 5
+            while mc_rt["gen"] == gen and mc_cfg().get("enabled"):
+                mc_pump()
+                r, _, _ = select.select([s], [], [], 0.5)
+                if r:
+                    chunk = s.recv(4096)
+                    if not chunk:
+                        raise OSError("the radio connection closed")
+                    buf += chunk
+                    while True:
+                        i = buf.find(b">")
+                        if i < 0:
+                            del buf[:]
+                            break
+                        if i:
+                            del buf[:i]                     # radio debug text: skip
+                        if len(buf) < 3:
+                            break
+                        ln = buf[1] | (buf[2] << 8)
+                        if ln == 0 or ln > 300:
+                            del buf[:1]
+                            continue
+                        if len(buf) < 3 + ln:
+                            break
+                        frame = bytes(buf[3:3 + ln])
+                        del buf[:3 + ln]
+                        try:
+                            mc_handle(frame)
+                        except Exception as e:
+                            log("MeshCore: skipped a frame:", repr(e))
+                if now() - last_beat > 120 and not mc_cmds and not mc_inflight[0]:
+                    mc_cmd(b"\x05")                                  # keep-alive: ask the radio's time
+                    last_beat = now()
+                mc_send_some()
+                mc_timeouts()
+        except Exception as e:
+            msg = str(e) or e.__class__.__name__
+            if isinstance(e, ConnectionRefusedError):
+                msg = "nothing is listening on %s (is the MeshCore nomad-mesh-bridge running?)" % mc_rt["addr"]
+            elif isinstance(e, socket.timeout):
+                msg = "%s didn't answer" % mc_rt["addr"]
+            if mc_rt["error"] != msg:
+                log("MeshCore:", msg)
+            mc_rt["error"] = msg
+        finally:
+            was = mc_rt["connected"]
+            try:
+                if mc_rt.get("sock"):
+                    mc_rt["sock"].close()
+            except Exception:
+                pass
+            mc_rt.update({"sock": None, "connected": False})
+            lost = ([mc_inflight[0][1]] if mc_inflight[0] else []) + [c for _, c in mc_cmds]
+            mc_inflight[0] = None
+            del mc_cmds[:]
+            back = [c["send"] for c in lost if c.get("send")]
+            if back:
+                with lock:
+                    state["mc_out"] = back + state.get("mc_out", [])
+            if was:
+                with lock:
+                    bump_tick()
+        if mc_rt["gen"] != gen or not mc_cfg().get("enabled"):
+            continue
+        mc_wake.wait(backoff)
+        mc_wake.clear()
+        backoff = min(300, backoff * 2)
+
+
+def mc_ch_limit():
+    """A channel message carries the base radio's name in front ("Camp Base: …")."""
+    return max(40, 158 - len((mc_rt.get("name") or "MeshCore base").encode("utf-8")) - 2)
+
+
+def mc_conv(c):
+    """MeshCore: None, {"mode": "ch", "ch": n} or {"mode": "radios"}."""
+    m = mc_cfg()
+    if not m.get("enabled") or not c:
+        return None
+    v = m["bridge"].get(c["id"])
+    if c["type"] == "dm":
+        if v == "off":
+            return None
+        if any(mesh_radios_of(x, "mc") for x in c["members"]):
+            return {"mode": "radios"}
+        return None
+    if not v or v == "off":
+        return None
+    if v == "radios" and c["type"] == "group":
+        return {"mode": "radios"}
+    if isinstance(v, str) and v.startswith("ch") and v[2:].isdigit():
+        return {"mode": "ch", "ch": int(v[2:])}
+    return None
+
+
+def mc_channel_name(i):
+    c = mc_rt["channels"].get(i)
+    if c and c.get("name"):
+        return c["name"]
+    return "Public" if i == 0 else "Channel %d" % i
+
+
+def mc_label(c):
+    cm = mc_conv(c)
+    if not cm:
+        return None
+    if cm["mode"] == "ch":
+        return {"mode": "ch", "ch": cm["ch"], "name": mc_channel_name(cm["ch"])}
+    return {"mode": "radios"}
+
+
+def mc_outgoing(c, sender, msg):
+    """MeshCore part of mesh_outgoing. Lock held."""
+    cm = mc_conv(c)
+    if not cm or msg.get("deleted"):
+        return
+    m = mesh_cfg()
+    if is_simple(sender) and not m.get("kids_send"):
+        msg["mcore"] = {"st": "kid"}
+        return
+    text = radio_text(msg)
+    if not text:
+        return
+    items = []
+    if cm["mode"] == "ch":
+        for part in mesh_split("%s: " % sender["name"], text, mc_ch_limit()):
+            items.append({"mid": msg["id"], "to": None, "ch": cm["ch"], "text": part})
+    else:
+        for pid in c["members"] if c["type"] != "everyone" else []:
+            if pid == sender["id"] or pid in m.get("no_radio_send", []):
+                continue
+            rs = mesh_radios_of(pid, "mc")
+            if not rs:
+                continue
+            nid = rs[0]
+            pre = "%s: " % sender["name"] if c["type"] == "dm" else "[%s] %s: " % (c.get("name") or "Group", sender["name"])
+            for part in mesh_split(pre, text, MC_PART):
+                items.append({"mid": msg["id"], "to": nid, "ch": None, "text": part})
+            state.setdefault("mesh_last", {})[nid] = [c["id"], now()]
+    if not items:
+        return
+    state.setdefault("mc_out", []).extend(items)
+    msg["mcore"] = {"st": "wait", "n": len(items), "ok": 0, "fail": 0}
+    mc_wake.set()
+
+
+def mc_public():
+    m = mc_cfg()
+    return {"on": bool(m.get("enabled")), "ok": mc_rt["connected"], "base": mc_rt.get("name") or "",
+            "fw": mc_rt.get("fw", ""), "limit": MC_PART, "ch_limit": mc_ch_limit()}
+
+
+def mc_status(admin=False, me_admin=None):
+    m = mc_cfg()
+    out = mc_public()
+    out.update({"addr": mc_rt["addr"] or "%s:%s" % (mesh_host(m.get("host")), m.get("port")), "error": mc_rt["error"],
+                "since": mc_rt["since"] if mc_rt["connected"] else 0, "last_packet": mc_rt["last_packet"],
+                "base_id": mc_rt.get("self_id", ""), "queue": len(state.get("mc_out", [])), "waiting_ack": len(mc_acks),
+                "radio": {"freq": mc_rt.get("freq", 0) / 1000.0, "bw": mc_rt.get("bw", 0) / 1000.0, "sf": mc_rt.get("sf", 0), "cr": mc_rt.get("cr", 0)}})
+    if admin:
+        out["settings"] = {k: m[k] for k in ("enabled", "host", "port")}
+        out["channels"] = [{"ch": i, "name": c.get("name", "")} for i, c in sorted(mc_rt["channels"].items())]
+        out["max_ch"] = mc_rt.get("max_ch", 8)
+        nodes = []
+        for nid, c in mc_rt["contacts"].items():
+            p = person(m["radios"].get(nid))
+            nodes.append({"id": nid, "long": c.get("name", ""), "short": MC_TYPES.get(c.get("type"), ""), "type": c.get("type"),
+                          "heard": max(c.get("heard") or 0, state.get("radio_seen", {}).get(nid, 0)), "hops": c.get("hops"),
+                          "battery": None, "pos": (mesh_pos.get(nid) or {}).get("t", 0),
+                          "pid": p["id"] if p and not p.get("deleted") else None, "radio_only": bool(p and p.get("radio_only"))})
+        for nid, pid in m["radios"].items():           # matched radios that aren't contacts right now
+            if nid not in mc_rt["contacts"]:
+                p = person(pid)
+                if p and not p.get("deleted"):
+                    nodes.append({"id": nid, "long": p["name"] if p.get("radio_only") else "", "short": "name only" if nid.startswith("mcn-") else "",
+                                  "heard": state.get("radio_seen", {}).get(nid, 0), "pid": p["id"], "radio_only": bool(p.get("radio_only"))})
+        nodes.sort(key=lambda x: (x["pid"] is None, x.get("type") not in (None, 1), -(x["heard"] or 0)))
+        out["nodes"] = nodes[:300]
+        out["chats"] = [{"id": c["id"], "type": c["type"], "name": c.get("name") or "", "members": c.get("members", []),
+                         "mode": m["bridge"].get(c["id"]) or ("auto" if c["type"] == "dm" else "off"),
+                         "now": mc_label(c)} for c in state["conversations"] if can_view(c, me_admin)]
+    return out
+
+
+# ---------------------------------------------------------------- catch-up (1.2.0, both networks)
+def radio_heard(nid):
+    """A radio was heard just now. If it was away long enough and catch-up is on, send it what it missed.
+    Lock held."""
+    seen = state.setdefault("radio_seen", {})
+    prev = seen.get(nid, 0)
+    t = now()
+    seen[nid] = t
+    cu = mesh_cfg().get("catchup") or {}
+    if not cu.get("enabled") or not prev:
+        return
+    away = max(5, int(cu.get("away_min") or 30)) * 60
+    if t - prev < away or t - state.setdefault("catchup_at", {}).get(nid, 0) < away:
+        return
+    p = person(radio_map(nid).get(nid))
+    if not p or p.get("deleted") or p["id"] in mesh_cfg().get("no_radio_send", []):
+        return
+    try:
+        catchup_send(nid, p, prev, cu)
+    except Exception as e:
+        log("catch-up for %s failed: %r" % (nid, e))
+
+
+def catchup_items(nid, p, since, cu):
+    net = net_of(nid)
+    key = NET_KEY[net]
+    oldest = max(since, now() - max(1, int(cu.get("hours") or 2)) * 3600)
+    found = []
+    for c in state["conversations"]:
+        if not is_member(c, p["id"]) or not conv_net(net, c):
+            continue
+        for msg in state["messages"].get(c["id"], []):
+            if msg["ts"] <= oldest or msg["from"] == p["id"] or msg.get("deleted"):
+                continue
+            mm = msg.get(key)
+            if not mm or mm.get("st") == "kid" or nid in mm.get("okto", []):
+                continue                               # didn't go over this radio network, or already delivered
+            found.append((msg["ts"], c, msg))
+    found.sort(key=lambda x: x[0])
+    return found
+
+
+def catchup_send(nid, p, since, cu):
+    found = catchup_items(nid, p, since, cu)
+    if not found:
+        return
+    state["catchup_at"][nid] = now()
+    mx = max(1, min(50, int(cu.get("max") or 10)))
+    total = len(found)
+    radio_reply(nid, "📬 You missed %d message%s" % (total, "" if total == 1 else "s"))
+    for ts, c, msg in found[-mx:] if total > mx else found:
+        who = person(msg["from"])
+        name = who["name"] if who else "Someone"
+        pre = "%s: " % name if c["type"] == "dm" else "[%s] %s: " % ("Everyone" if c["type"] == "everyone" else (c.get("name") or "Group"), name)
+        radio_reply(nid, pre + radio_text(msg), split=True)
+    if total > mx:
+        radio_reply(nid, "…and %d more: open Nomad Messages" % (total - mx))
+    log("%s: caught up %s (%s) with %d of %d messages" % (NET_NAME[net_of(nid)], p["name"], nid, min(total, mx), total))
 
 
 class MeshApi:
@@ -2014,6 +2752,17 @@ class MeshApi:
             if v < 1 or v > 1440:
                 raise ApiError("Type a number of minutes from 1 to 1440.")
             m["reply_min"] = v
+        if "catchup" in b:                         # 1.2.0: catch up radios that come back in range
+            cu = m.setdefault("catchup", dict(mesh_defaults()["catchup"]))
+            x = b["catchup"]
+            for k, lo, hi, what in (("away_min", 5, 1440, "minutes"), ("max", 1, 50, "messages"), ("hours", 1, 72, "hours")):
+                if k in x:
+                    v = int(x[k] or 0)
+                    if not lo <= v <= hi:
+                        raise ApiError("Type %s from %d to %d." % (what, lo, hi))
+                    cu[k] = v
+            if "enabled" in x:
+                cu["enabled"] = bool(x["enabled"])
         if "bridge" in b:
             c = conv(b["bridge"].get("conv"))
             mode = b["bridge"].get("mode") or "off"
@@ -2046,24 +2795,87 @@ class MeshApi:
             mesh_wake.set()
         return {"ok": True}
 
+    def GET_admin_meshcore(self, q):
+        return mc_status(True, self.admin(q))
+
+    def POST_admin_meshcore(self, q):
+        me = self.admin(q)
+        b = self.body_json()
+        m = mc_cfg()
+        reconnect = False
+        if "enabled" in b:
+            on = bool(b["enabled"])
+            reconnect = reconnect or on != m["enabled"]
+            m["enabled"] = on
+        if "host" in b:
+            h_ = (b["host"] or "auto").strip()[:100]
+            if not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]+", h_):
+                raise ApiError("Type an address like auto, 172.17.0.1 or 192.168.1.20.")
+            reconnect = reconnect or h_ != m["host"]
+            m["host"] = h_
+        if "port" in b:
+            pt = int(b["port"] or 4404)
+            if not 1 <= pt <= 65535:
+                raise ApiError("The port must be from 1 to 65535.")
+            if pt == mesh_cfg().get("port") and mesh_cfg().get("enabled") and mesh_host(m["host"]) == mesh_host():
+                raise ApiError("Port %d is Meshtastic's. MeshCore's bridge uses its own port (4404 to start)." % pt)
+            reconnect = reconnect or pt != m["port"]
+            m["port"] = pt
+        if "bridge" in b:
+            c = conv(b["bridge"].get("conv"))
+            mode = b["bridge"].get("mode") or "off"
+            if not c or not can_view(c, me):
+                raise ApiError("Conversation not found.")
+            ok = ["off"] + ["ch%d" % i for i in range(40)]
+            if c["type"] == "group":
+                ok.append("radios")
+            if c["type"] == "dm":
+                ok = ["auto", "off"]
+            if mode not in ok:
+                raise ApiError("That choice doesn't fit this chat.")
+            if mode.startswith("ch"):
+                for k, v in list(m["bridge"].items()):
+                    if v == mode and k != c["id"]:
+                        m["bridge"][k] = "off"   # one chat per channel
+            if mode == "auto":
+                m["bridge"].pop(c["id"], None)
+            else:
+                m["bridge"][c["id"]] = mode
+        if "match" in b:
+            nid = (b["match"].get("node") or "").strip()
+            if not re.fullmatch(r"mc-[0-9a-f]{12}|mcn-[0-9a-f]{10}", nid):
+                raise ApiError("Radio not found.")
+            mesh_match(nid, b["match"].get("pid") or "")
+        if b.get("advert"):
+            if not mc_rt["connected"]:
+                raise ApiError("The MeshCore base radio isn't connected.")
+            mc_cmd(bytes([7, 1]))                  # the base radio sends its own advert (flood)
+        changed()
+        if reconnect:
+            mc_rt["gen"] += 1
+            mc_rt["error"] = ""
+            mc_wake.set()
+        return {"ok": True}
+
     def POST_admin_mesh_test(self, q):
         self.admin(q)
         b = self.body_json()
-        m = mesh_cfg()
+        net = "mc" if b.get("net") == "mc" else "mt"
+        m = net_cfg(net)
         host = (b.get("host") or m["host"] or "auto").strip()
         if host.lower() == "auto":
-            host = mesh_host()
-        port = int(b.get("port") or m["port"] or 4403)
+            host = mesh_host("auto")
+        port = int(b.get("port") or m["port"] or (4404 if net == "mc" else 4403))
         t0 = now()
         try:
             s = socket.create_connection((host, port), timeout=4)
             s.close()
             return {"ok": True, "text": "✅ Something answered at %s:%d in %d ms. %s" % (
                 host, port, (now() - t0) * 1000,
-                "Connected to the radio." if mesh_rt["connected"] else
-                "Turn on Meshtastic and Save; the radio connects within a few seconds.")}
+                "Connected to the radio." if (mc_rt if net == "mc" else mesh_rt)["connected"] else
+                "Tick Use this radio and Save; the radio connects within a few seconds.")}
         except Exception as e:
-            why = "nothing is listening there (start nomad-mesh-bridge, see the directions)" if isinstance(e, ConnectionRefusedError) else (str(e) or e.__class__.__name__)
+            why = ("nothing is listening there (start %s, see the directions)" % ("the MeshCore nomad-mesh-bridge" if net == "mc" else "nomad-mesh-bridge")) if isinstance(e, ConnectionRefusedError) else (str(e) or e.__class__.__name__)
             return {"ok": False, "text": "❌ %s:%d — %s" % (host, port, why)}
 
     def GET_mesh_positions(self, q):
@@ -2071,36 +2883,43 @@ class MeshApi:
         sh = mesh_cfg().get("share") or {}
         key = self.headers.get("X-Nomad-Key") or ""
         if not sh.get("enabled") or not sh.get("key"):
-            raise ApiError("Sharing radio positions is turned off in Nomad Messages (⚙ › 📡 Meshtastic).", 403)
+            raise ApiError("Sharing radio positions is turned off in Nomad Messages (⚙ › 📡 Radios).", 403)
         if not hmac.compare_digest(key.encode(), sh["key"].encode()):
             raise ApiError("Wrong key.", 403)
         mesh_rt["share_last"] = int(now())
-        return {"ok": True, "connected": mesh_rt["connected"], "positions": mesh_positions_list()}
+        return {"ok": True, "connected": mesh_rt["connected"] or mc_rt["connected"], "positions": mesh_positions_list()}
 
     def GET_me_radio(self, q):
         me = self.me(q)
         m = mesh_cfg()
         rs = []
         for nid in mesh_radios_of(me["id"]):
-            n = mesh_rt["nodes"].get(node_num(nid)) or {}
-            rs.append({"id": nid, "long": n.get("long", ""), "short": n.get("short", ""), "heard": n.get("heard", 0)})
+            if net_of(nid) == "mc":
+                n = mc_rt["contacts"].get(nid) or {}
+                rs.append({"id": nid, "net": "mc", "long": n.get("name", ""), "short": "",
+                           "heard": max(n.get("heard") or 0, state.get("radio_seen", {}).get(nid, 0))})
+            else:
+                n = mesh_rt["nodes"].get(node_num(nid)) or {}
+                rs.append({"id": nid, "net": "mt", "long": n.get("long", ""), "short": n.get("short", ""), "heard": n.get("heard", 0)})
         return {"radios": rs, "send": me["id"] not in m.get("no_radio_send", []), "status": mesh_public(),
-                "base_id": node_id(mesh_rt["my_num"]) if mesh_rt["my_num"] else ""}
+                "mcore": mc_public(), "base_id": node_id(mesh_rt["my_num"]) if mesh_rt["my_num"] else "",
+                "mc_base_id": mc_rt.get("self_id", "")}
 
     def POST_me_radio(self, q):
         me = self.me(q, True)
         b = self.body_json()
         m = mesh_cfg()
         if b.get("code"):
-            if not m.get("enabled"):
-                raise ApiError("Meshtastic is off. An Admin turns it on in ⚙ › 📡 Meshtastic.")
+            if not m.get("enabled") and not mc_cfg().get("enabled"):
+                raise ApiError("The radios are off. An Admin turns them on in ⚙ › 📡 Radios.")
             for k in [k for k, v in mesh_claims.items() if v["pid"] == me["id"] or v["exp"] < now()]:
                 mesh_claims.pop(k, None)
             code = None
             while not code or code in mesh_claims:
                 code = "%04d" % random.randint(1000, 9999)
             mesh_claims[code] = {"pid": me["id"], "exp": now() + 900}
-            return {"ok": True, "code": code, "base": mesh_node_name(mesh_rt["my_num"]) if mesh_rt["my_num"] else ""}
+            return {"ok": True, "code": code, "base": mesh_node_name(mesh_rt["my_num"]) if mesh_rt["my_num"] else "",
+                    "mc_base": mc_rt.get("name", ""), "mt_on": bool(m.get("enabled")), "mc_on": bool(mc_cfg().get("enabled"))}
         if "send" in b:
             lst = m.setdefault("no_radio_send", [])
             if b["send"] and me["id"] in lst:
@@ -2108,8 +2927,9 @@ class MeshApi:
             if not b["send"] and me["id"] not in lst:
                 lst.append(me["id"])
         if b.get("unlink"):
-            if m["radios"].get(b["unlink"]) == me["id"]:
-                m["radios"].pop(b["unlink"], None)
+            rm = radio_map(b["unlink"])
+            if rm.get(b["unlink"]) == me["id"]:
+                rm.pop(b["unlink"], None)
         changed()
         return {"ok": True}
 
@@ -2121,9 +2941,16 @@ class MeshApi:
             raise ApiError("Message not found.")
         if msg["from"] != me["id"] and not is_admin(me):
             raise ApiError("Only the sender or an Admin can send it again.", 403)
-        state["mesh_out"] = [x for x in state.get("mesh_out", []) if x["mid"] != msg["id"]]
-        msg.pop("mesh", None)
-        mesh_outgoing(c, person(msg["from"]) or me, msg, forward=msg.get("via") == "mesh")
+        net = "mc" if self.body_json().get("net") == "mc" else "mt"
+        sender = person(msg["from"]) or me
+        if net == "mc":
+            state["mc_out"] = [x for x in state.get("mc_out", []) if x["mid"] != msg["id"]]
+            msg.pop("mcore", None)
+            mc_outgoing(c, sender, msg)
+        else:
+            state["mesh_out"] = [x for x in state.get("mesh_out", []) if x["mid"] != msg["id"]]
+            msg.pop("mesh", None)
+            mt_outgoing(c, sender, msg)
         msg["mrev"] = state["rev"] + 1
         changed()
         return {"ok": True}
@@ -2435,7 +3262,7 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
         if not p or p.get("deleted"):
             raise ApiError("That person was not found.")
         if p.get("radio_only"):
-            raise ApiError("%s is a Meshtastic radio, not someone who signs in here." % p["name"])
+            raise ApiError("%s is a radio, not someone who signs in here." % p["name"])
         gate = self.device_gate(b, p)
         if gate:
             return gate
@@ -3317,6 +4144,7 @@ class Handler(MeshApi, BaseHTTPRequestHandler):
                                          "purge_rev")}
             raw["members"] = members(c)
             raw["mesh"] = conv_mesh_label(c)
+            raw["mcore"] = mc_label(c)
             raw["pinned"] = c["id"] in state["pinned"].get(me["id"], [])
             convs.append(raw)
             lst = state["messages"].get(c["id"], [])
@@ -3432,7 +4260,7 @@ def main():
         if state["people"]:
             ensure_everyone()
             save()
-    for fn in (nightly_worker, session_worker, reset_watcher, mesh_worker, mesh_pos_worker):
+    for fn in (nightly_worker, session_worker, reset_watcher, mesh_worker, mesh_pos_worker, mc_worker):
         threading.Thread(target=fn, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     srv.daemon_threads = True

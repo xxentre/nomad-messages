@@ -1,7 +1,7 @@
-/* Nomad Messages 1.1.2 — web app (also runs inside N-Messages for Android and N-Messages for Mac). No outside libraries; works offline on nomad1. */
+/* Nomad Messages 1.2.0 — web app (also runs inside N-Messages for Android and N-Messages for Mac). No outside libraries; works offline on nomad1. */
 (function () {
 'use strict';
-var VERSION = '1.1.2';
+var VERSION = '1.2.0';
 // 1.1.1: the Admin setting "Admins can read all conversations" (on to start). x = the /api/public answer or S.settings.
 function adminReadsAll(x) { x = x || (S && S.settings) || {}; return x.admin_read_all !== false; }
 function adminRuleText(x) { return adminReadsAll(x) ? 'Admins can read all conversations on this server.' : "🔒 Admins can't open chats they aren't in. Only the people in a chat can read it."; }
@@ -759,8 +759,8 @@ function renderHeadOnly() {
   var sub = c.type === 'everyone' ? c.members.length + ' people' : c.type === 'group' ? c.members.map(function (x) { return P(x).name; }).join(', ') : (c.member ? 'Direct message' : 'Direct message (Admin view)');
   hd.appendChild(h('button', { class: 'iconbtn back', text: '←', title: 'Back', onclick: closeConversation }));
   hd.appendChild(convAvatar(c, 'sm'));
-  if (c.mesh) sub = '📡 ' + (c.type === 'dm' ? 'Radio' : meshLabel(c.mesh)) + ' · ' + sub;
-  hd.appendChild(h('div', { class: 'ctitle', onclick: toggleInfo, style: 'cursor:pointer', title: c.mesh ? 'This chat also goes over the Meshtastic radio (' + meshLabel(c.mesh) + ')' : '' }, [h('b', { text: convTitle(c) }), h('span', { text: sub })]));
+  if (c.mesh || c.mcore) sub = '📡 ' + convRadioText(c) + ' · ' + sub;
+  hd.appendChild(h('div', { class: 'ctitle', onclick: toggleInfo, style: 'cursor:pointer', title: c.mesh || c.mcore ? 'This chat also goes over the radio (' + convRadioText(c) + ')' : '' }, [h('b', { text: convTitle(c) }), h('span', { text: sub })]));
   hd.appendChild(h('button', { class: 'iconbtn', text: '🔍', title: 'Search this conversation', onclick: function () {
     var q = prompt('Search in ' + convTitle(c) + ':'); if (q) { $('#main').classList.remove('inchat'); runSearch(q, { conv: c.id }); }
   } }));
@@ -951,7 +951,7 @@ function composer(c) {
   cam.onchange = function () { addFiles(cam.files); cam.value = ''; };
   wrap.appendChild(sugg);
   wrap.appendChild(bars); wrap.appendChild(prevBox);
-  if (c.mesh) wrap.appendChild(h('div', { class: 'meshcount', id: 'meshcount' }));
+  if (c.mesh || c.mcore) wrap.appendChild(h('div', { class: 'meshcount', id: 'meshcount' }));
   wrap.appendChild(h('div', { class: 'crow2' }, [
     h('button', { class: 'iconbtn', text: '😊', title: 'Emojis', onclick: function (e) { emojiPicker(e.currentTarget, insertAtCursor); } }),
     APP && !MAC ? h('button', { class: 'iconbtn', text: '📷', title: 'Take a photo', onclick: function () { cam.click(); } }) : null,
@@ -1362,7 +1362,7 @@ function renderInfo() {
   }
   opts.appendChild(h('div', { class: 'irow' }, [h('label', { text: '📌 Pin to the top' }), h('input', { type: 'checkbox', checked: c.pinned, onchange: function (e) { api('conv/pin', { id: c.id, value: e.target.checked }).catch(fail); } })]));
   el.appendChild(opts);
-  if (S.mesh && S.mesh.on) el.appendChild(meshInfo(c));
+  if (radioOn()) el.appendChild(meshInfo(c));
   if (c.type !== 'dm') {
     var ms = h('div', { class: 'isec' }, [h('h4', {}, [h('span', { text: 'Members (' + c.members.length + ')' }),
       c.type === 'group' && c.member ? h('button', { class: 'btn small', text: '+ Add', onclick: function () { addMembers(c); } }) : null])]);
@@ -1420,7 +1420,7 @@ function pickImage(cb, max) {
 // ---------------------------------------------------------------- settings
 function openSettings(tabName, openRestore) {
   var tabs = [['device', '📱 This device'], ['profile', '👤 My profile']];
-  if (isAdmin()) tabs.push(['people', '👥 People'], ['signin', '🔑 Sign-in'], ['cleanup', '🧹 Message cleanup'], ['backups', '💾 Backups'], ['mesh', '📡 Meshtastic']);
+  if (isAdmin()) tabs.push(['people', '👥 People'], ['signin', '🔑 Sign-in'], ['cleanup', '🧹 Message cleanup'], ['backups', '💾 Backups'], ['mesh', '📡 Radios']);
   if (isAdmin() && !noApk()) tabs.push(['android', '📦 Android app']);
   tabs.push(['about', 'ℹ️ About']);
   var cur = tabName || 'device';
@@ -1481,7 +1481,7 @@ function setDevice(p, redraw) {
 }
 function setProfile(p, redraw) {
   var m = me();
-  setTimeout(function () { mySoundsSection(p, redraw); if (S.mesh && S.mesh.on) myRadioSection(p, redraw); }, 0);
+  setTimeout(function () { mySoundsSection(p, redraw); if (radioOn()) myRadioSection(p, redraw); }, 0);
   var nm = h('input', { type: 'text', value: m.name, maxlength: 40 });
   var sw = h('div', { class: 'swatches' });
   COLORS.forEach(function (c) { sw.appendChild(h('button', { style: 'background:' + c, class: c === m.color ? 'on' : '', onclick: function () { api('me', { color: c }).then(function () { return refresh(); }).then(redraw).catch(fail); } })); });
@@ -1552,7 +1552,7 @@ function setPeople(p, redraw) {
     h('button', { class: 'btn primary', text: '+ Add person', onclick: function () { editPerson(null, redraw); } })]));
   var t = h('table', { class: 'list' }, [h('tr', {}, [h('th', { text: '' }), h('th', { text: 'Name' }), h('th', { text: 'Role' }), h('th', { text: 'Last used' }), h('th', { text: 'PIN' }), h('th', { text: 'No PIN', title: 'Tick for anyone who should sign in just by tapping their name' }), h('th', {}, [h('span', { text: 'Simple view', title: SIMPLE_TIP }), helpLink('simple')]), h('th', { text: '' })])]);
   var radioOnly = people().filter(function (x) { return !x.deleted && x.radio; }).length;
-  if (radioOnly) p.appendChild(h('p', { class: 'note', text: radioOnly + ' radio-only ' + (radioOnly === 1 ? 'person' : 'people') + ' (📡) heard over Meshtastic ' + (radioOnly === 1 ? 'is' : 'are') + ' listed in ⚙ › 📡 Meshtastic › Radios.' }));
+  if (radioOnly) p.appendChild(h('p', { class: 'note', text: radioOnly + ' radio-only ' + (radioOnly === 1 ? 'person' : 'people') + ' (📡) heard over a radio ' + (radioOnly === 1 ? 'is' : 'are') + ' listed in ⚙ › 📡 Radios › 📻 Radios.' }));
   people().filter(function (x) { return !x.deleted && !x.radio; }).forEach(function (x) {
     var pinTxt = x.pin_required ? (x.has_pin ? '🔒 Needed' : 'Will create at sign-in') : 'Not needed';
     var lu = (S.last_used || {})[x.id], luCell = h('td', { class: 'note', text: lastUsedText(lu) });
@@ -1990,7 +1990,7 @@ function aboutPane(p) {
   p.appendChild(row('💬', 'Nomad Messages server', (S.version || '?') + seen, esc(BASE || location.origin) + ' · ' + (online ? '🟢 Connected' : '🔴 Offline')));
   var match = APP ? null : (S.version === VERSION ? '✓ matches the server' : 'Reload the page (Cmd+Shift+R or Ctrl+Shift+R) to finish updating.');
   p.appendChild(row('📄', 'This page', VERSION, match ? esc(match) : null));
-  if (S.mesh && S.mesh.on) p.appendChild(row('📡', 'Meshtastic radio', S.mesh.ok ? '🟢 Connected to ' + (S.mesh.base || 'the base radio') + (S.mesh.fw ? ' · firmware ' + S.mesh.fw : '') : '🔴 Not connected', 'Chats marked 📡 also go over the LoRa radio. See ❓ › 📖 Help topics › Meshtastic.'));
+  RNETS.forEach(function (N) { var x = S[N.s]; if (x && x.on) p.appendChild(row('📡', N.name + ' radio', x.ok ? '🟢 Connected to ' + (x.base || 'the base radio') + (x.fw ? ' · firmware ' + x.fw : '') : '🔴 Not connected', 'Chats marked 📡 also go over the LoRa radio. See ❓ › 📖 Help topics › Radios.')); });
   if (MAC) {
     p.appendChild(row('💻', 'N-Messages on this Mac', APP.appVersion(), 'Apple silicon · built on this Mac'));
     p.appendChild(h('p', {}, [h('button', { class: 'btn', text: '📝 Change log', onclick: changelogBox })]));
@@ -2013,174 +2013,240 @@ function aboutPane(p) {
   p.appendChild(h('p', { class: 'note', text: 'Signed in as ' + me().name + (isAdmin() ? ' (⭐ Admin)' : '') + '. Members see only the conversations they are in.' }));
 }
 
-// ---------------------------------------------------------------- Meshtastic (LoRa radios), new in 1.1.0
+// ---------------------------------------------------------------- Radios: Meshtastic (1.1.0) and MeshCore (1.2.0)
+var RNETS = [
+  { k: 'mt', name: 'Meshtastic', s: 'mesh', api: 'admin/mesh', port: 4403, via: 'mesh', help: 'mesh' },
+  { k: 'mc', name: 'MeshCore', s: 'mcore', api: 'admin/meshcore', port: 4404, via: 'meshcore', help: 'meshcore' }
+];
+function rnet(k) { return k === 'mc' ? RNETS[1] : RNETS[0]; }
+function netOn(k) { var x = S && S[rnet(k).s]; return !!(x && x.on); }
+function radioOn() { return netOn('mt') || netOn('mc'); }
+function convNets(c) { var o = []; if (c && c.mesh) o.push(['mt', c.mesh]); if (c && c.mcore) o.push(['mc', c.mcore]); return o; }
 function meshLabel(mm) { return !mm ? '' : mm.mode === 'ch' ? 'channel ' + mm.ch + (mm.name ? ' (' + mm.name + ')' : '') : "people's radios"; }
+function convRadioText(c) {
+  return convNets(c).map(function (x) { return (netOn('mt') && netOn('mc') ? rnet(x[0]).name + ': ' : '') + (c.type === 'dm' ? 'Radio' : meshLabel(x[1])); }).join(' · ');
+}
 function meshBytes(t) { try { return new TextEncoder().encode(t).length; } catch (e) { return t.length; } }
 function meshMarks(m, meta) {
-  if (m.via === 'mesh') meta.appendChild(h('span', { class: 'mmesh', text: ' · 📡', title: 'Came over the Meshtastic radio' + (m.node ? ' from ' + m.node : '') }));
-  var mm = m.mesh; if (!mm || m.pending) return;
-  var parts = mm.n > 1 ? ' (' + mm.n + ' radio messages)' : '';
-  var map = {
-    wait: ['🕓📡', 'Waiting for the radio' + parts + '. It goes out by itself when the radio is connected.'],
-    sent: ['📡', 'Sent over the radio' + parts + ', waiting to hear it was delivered.'],
-    ok: ['✓📡', 'Delivered over the radio' + parts + '.'],
-    fail: ['⚠️📡', 'The radio didn\'t confirm delivery' + (mm.err ? ' (' + mm.err + ')' : '') + (mm.ok ? '; ' + mm.ok + ' of ' + mm.n + ' got through' : '') + '. Click to send it over the radio again.'],
-    kid: ['📡✕', 'Stayed on nomad1: messages from people in Simple view don\'t go over the radio (an Admin can change this in ⚙ › 📡 Meshtastic).']
-  };
-  var x = map[mm.st]; if (!x) return;
-  var sp = h('span', { class: 'mstate ' + mm.st, text: ' ' + x[0], title: x[1] });
-  if (mm.st === 'fail' && (m.from === me().id || isAdmin())) sp.addEventListener('click', function (e) {
-    e.stopPropagation();
-    confirmBox('Send over the radio again?', 'Send this message over the Meshtastic radio again?', 'Send again').then(function (ok) { if (ok) api('msg/mesh_retry', { id: m.id }).then(function () { toast('Waiting for the radio…'); }).catch(fail); });
+  if (m.via === 'mesh' || m.via === 'meshcore') meta.appendChild(h('span', { class: 'mmesh', text: ' · 📡', title: 'Came over the ' + (m.via === 'meshcore' ? 'MeshCore' : 'Meshtastic') + ' radio' + (m.node ? ' from ' + m.node : '') }));
+  if (m.pending) return;
+  var both = m.mesh && m.mcore;
+  [['mt', m.mesh], ['mc', m.mcore]].forEach(function (x) {
+    var mm = x[1]; if (!mm) return;
+    var nm = rnet(x[0]).name, pre = both ? nm + ': ' : '';
+    var parts = mm.n > 1 ? ' (' + mm.n + ' radio messages)' : '';
+    var map = {
+      wait: ['🕓📡', pre + 'Waiting for the ' + nm + ' radio' + parts + '. It goes out by itself when the radio is connected.'],
+      sent: ['📡', pre + 'Sent over the ' + nm + ' radio' + parts + (mm.chsent ? '. Messages on a channel get no delivery confirmation.' : ', waiting to hear it was delivered.')],
+      ok: ['✓📡', pre + 'Delivered over the ' + nm + ' radio' + parts + '.'],
+      fail: ['⚠️📡', pre + 'The ' + nm + ' radio didn\'t confirm delivery' + (mm.err ? ' (' + mm.err + ')' : '') + (mm.ok ? '; ' + mm.ok + ' of ' + mm.n + ' got through' : '') + '. Click to send it over ' + nm + ' again.'],
+      kid: ['📡✕', pre + 'Stayed on nomad1: messages from people in Simple view don\'t go over the radio (an Admin can change this in ⚙ › 📡 Radios).']
+    };
+    var y = map[mm.st]; if (!y) return;
+    var sp = h('span', { class: 'mstate ' + mm.st, text: ' ' + y[0], title: y[1] });
+    if (mm.st === 'fail' && (m.from === me().id || isAdmin())) sp.addEventListener('click', function (e) {
+      e.stopPropagation();
+      confirmBox('Send over the radio again?', 'Send this message over the ' + nm + ' radio again?', 'Send again').then(function (ok) { if (ok) api('msg/mesh_retry', { id: m.id, net: x[0] }).then(function () { toast('Waiting for the radio…'); }).catch(fail); });
+    });
+    meta.appendChild(sp);
   });
-  meta.appendChild(sp);
+}
+function netLimit(k, mm) {
+  var x = S && S[rnet(k).s] || {};
+  if (k === 'mc') return mm && mm.mode === 'ch' ? (x.ch_limit || 140) : (x.limit || 156);
+  return x.limit || 200;
 }
 function meshCount(c) {
   var el = $('#meshcount'), ta = $('#ta'); if (!el || !ta) return;
-  var lim = (S.mesh && S.mesh.limit) || 200;
-  var pre = c.mesh && c.mesh.mode === 'radios' && c.type === 'group' ? '[' + (c.name || '') + '] ' + me().name + ': ' : me().name + ': ';
+  var nets = convNets(c); if (!nets.length) { el.textContent = ''; return; }
+  var lim = Math.min.apply(null, nets.map(function (x) { return netLimit(x[0], x[1]); }));
+  var radios = nets.some(function (x) { return x[1].mode === 'radios'; });
+  var pre = radios && c.type === 'group' ? '[' + (c.name || '') + '] ' + me().name + ': ' : me().name + ': ';
   var n = meshBytes(pre + ta.value.trim()), parts = n <= lim ? 1 : Math.ceil(meshBytes(ta.value.trim()) / (lim - meshBytes(pre) - 8));
   var kidOff = kid() && !(S.mesh && S.mesh.kids_send);
   el.className = 'meshcount' + (kidOff ? '' : n > lim ? ' over' : n > lim * 0.85 ? ' near' : '');
   el.textContent = kidOff ? '📡 This chat goes over the radio, but your messages stay on nomad1.' :
     '📡 Radio: ' + n + '/' + lim + (n > lim ? ' — will go out as ' + parts + ' radio messages' : '') + (pending.length ? ' · pictures go as "[📷 picture]"' : '');
-  el.title = 'This chat also goes over the Meshtastic radio (' + meshLabel(c.mesh) + '). Each radio message holds about ' + lim + ' bytes, including your name. Longer messages are split.';
+  el.title = 'This chat also goes over ' + nets.map(function (x) { return 'the ' + rnet(x[0]).name + ' radio (' + meshLabel(x[1]) + ')'; }).join(' and ') +
+    '. Each radio message holds about ' + lim + ' bytes, including your name. Longer messages are split.';
 }
-function meshModeOptions(c, channels) {
+function meshModeOptions(c, channels, net, maxCh) {
   var o = [];
-  if (c.type === 'dm') return [['auto', '📡 Yes, when one of you has a radio'], ['off', '🔒 Keep on nomad1 only']];
+  if (c.type === 'dm') return [['auto', '📡 Yes, when one of you has a ' + rnet(net).name + ' radio'], ['off', '🔒 Keep on nomad1 only']];
   o.push(['off', '🔒 Keep on nomad1 only']);
   var seen = {};
-  (channels || []).forEach(function (ch) { seen[ch.ch] = 1; o.push(['ch' + ch.ch, '📡 Channel ' + ch.ch + ' · ' + ch.name + (ch.ch === 0 ? ' (primary)' : '')]); });
-  for (var i = 0; i < 8; i++) if (!seen[i]) o.push(['ch' + i, '📡 Channel ' + i + (channels && channels.length ? ' (not on the radio yet)' : '')]);
+  (channels || []).forEach(function (ch) { seen[ch.ch] = 1; o.push(['ch' + ch.ch, '📡 Channel ' + ch.ch + ' · ' + ch.name + (ch.ch === 0 ? (net === 'mc' ? ' (public: anyone can read)' : ' (primary)') : '')]); });
+  var n = net === 'mc' ? Math.min(maxCh || 8, 8) : 8;
+  for (var i = 0; i < n; i++) if (!seen[i]) o.push(['ch' + i, '📡 Channel ' + i + (channels && channels.length ? ' (not on the radio yet)' : '')]);
   if (c.type === 'group') o.push(['radios', "📡 Send to each member's own radio"]);
   return o;
 }
-function meshSelect(c, cur, channels, after) {
-  var sel = h('select', { title: 'How this chat goes over the Meshtastic radio' });
-  meshModeOptions(c, channels).forEach(function (o) { sel.appendChild(h('option', { value: o[0], text: o[1], selected: o[0] === cur })); });
+function meshSelect(c, cur, channels, after, net, maxCh) {
+  net = net || 'mt';
+  var sel = h('select', { title: 'How this chat goes over the ' + rnet(net).name + ' radio' });
+  meshModeOptions(c, channels, net, maxCh).forEach(function (o) { sel.appendChild(h('option', { value: o[0], text: o[1], selected: o[0] === cur })); });
   sel.onchange = function () {
-    api('admin/mesh', { bridge: { conv: c.id, mode: sel.value } }).then(function () { toast('Saved.'); return refresh(); }).then(after).catch(fail);
+    api(rnet(net).api, { bridge: { conv: c.id, mode: sel.value } }).then(function () { toast('Saved.'); return refresh(); }).then(after).catch(fail);
   };
   return sel;
 }
 function meshInfo(c) {
-  var box = h('div', { class: 'isec' }, [h('h4', {}, [h('span', { text: '📡 Meshtastic radio' }), helpLink('meshchats')])]);
-  var how = !c.mesh ? (c.type === 'dm' ? 'Stays on nomad1 (neither of you has a radio linked, or an Admin kept it on nomad1).' : 'Stays on nomad1.')
-    : c.mesh.mode === 'ch' ? 'Also goes over the radio on ' + meshLabel(c.mesh) + '. Anyone with that channel on their radio sees it.'
-    : c.type === 'dm' ? 'Also goes to the other person\'s radio. Their replies come back here.'
-    : 'Also goes to each member\'s own radio, as "[' + c.name + '] Name: …". Their replies come back here.';
-  box.appendChild(h('div', { class: 'note', text: how }));
-  if (isAdmin()) {
-    api('admin/mesh').then(function (r) {
-      var mine = (r.chats || []).find(function (x) { return x.id === c.id; });
-      box.appendChild(h('div', { style: 'margin-top:6px' }, [meshSelect(c, mine ? mine.mode : 'off', r.channels, function () { renderInfo(); renderHeadOnly(); })]));
-    }).catch(function () {});
-  }
+  var box = h('div', { class: 'isec' }, [h('h4', {}, [h('span', { text: '📡 Radios' }), helpLink('meshchats')])]);
+  RNETS.forEach(function (N) {
+    if (!netOn(N.k)) return;
+    var mm = N.k === 'mc' ? c.mcore : c.mesh;
+    var how = !mm ? (c.type === 'dm' ? 'Stays on nomad1 (neither of you has a ' + N.name + ' radio linked, or an Admin kept it on nomad1).' : 'Stays on nomad1.')
+      : mm.mode === 'ch' ? 'Also goes over ' + N.name + ' on ' + meshLabel(mm) + '. Anyone with that channel on their radio sees it.'
+      : c.type === 'dm' ? 'Also goes to the other person\'s ' + N.name + ' radio. Their replies come back here.'
+      : 'Also goes to each member\'s own ' + N.name + ' radio, as "[' + c.name + '] Name: …". Their replies come back here.';
+    var sub = h('div', { style: 'margin-top:4px' }, [h('div', {}, [h('b', { text: N.name })]), h('div', { class: 'note', text: how })]);
+    box.appendChild(sub);
+    if (isAdmin()) {
+      api(N.api).then(function (r) {
+        var mine = (r.chats || []).find(function (x) { return x.id === c.id; });
+        sub.appendChild(h('div', { style: 'margin-top:4px' }, [meshSelect(c, mine ? mine.mode : 'off', r.channels, function () { renderInfo(); renderHeadOnly(); }, N.k, r.max_ch)]));
+      }).catch(function () {});
+    }
+  });
+  if (c.mesh && c.mcore) box.appendChild(h('div', { class: 'note', style: 'margin-top:6px' }, ['🔀 This chat uses both networks: a message from a radio on one is passed on to the other. ', helpLink('meshrelay')]));
   return box;
 }
 function agoText(ts) { if (!ts) return 'not heard yet'; var s = Date.now() / 1000 - ts; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 172800 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; }
+var BOXSTYLE = 'border:1px solid var(--line);border-radius:10px;margin:10px 0;background:#fbfaf5';
+function netBox(p, N, r, redraw) {
+  var st = r.settings;
+  var det = h('details', { class: 'isec', style: BOXSTYLE, open: st.enabled || undefined });
+  var dot = !st.enabled ? '⚪ Off' : r.ok ? '🟢 Connected' : '🔴 Not connected';
+  det.appendChild(h('summary', { style: 'cursor:pointer;font-weight:700;font-size:1.05em' }, [h('span', { text: '📡 ' + N.name + ' · ' + dot }), helpLink(N.help)]));
+  var stat = !st.enabled ? '⚪ Off. Tick Use this radio below to turn it on.' : r.ok ? '🟢 Connected to <b>' + esc(r.base || 'the base radio') + '</b> (' + esc(r.base_id) + ')' + (r.fw ? ' · firmware ' + esc(r.fw) : '') + ' · ' + r.nodes.filter(function (n) { return n.heard; }).length + ' radios heard · last packet ' + esc(agoText(r.last_packet)) + (r.queue ? ' · <b>' + r.queue + '</b> waiting to send' : '')
+    : '🔴 Not connected to ' + esc(r.addr) + (r.error ? ': ' + esc(r.error) : ' — connecting…') + (r.queue ? ' · <b>' + r.queue + '</b> waiting to send' : '');
+  det.appendChild(h('div', { class: 'warnbox', html: stat }));
+  // connection
+  var en = h('input', { type: 'checkbox', checked: st.enabled, title: 'Turn the ' + N.name + ' base radio on or off. Chats, messages and people stay either way.' });
+  var host = h('input', { type: 'text', value: st.host, style: 'width:170px', title: 'auto = nomad1 itself (where nomad-mesh-bridge runs). Or the radio\'s IP address.' });
+  var port = numBox(st.port, 1, 65535, 80);
+  port.title = N.k === 'mc' ? 'MeshCore\'s bridge port: 4404 to start (Meshtastic uses 4403)' : 'Meshtastic\'s port: 4403';
+  var out = h('div', { class: 'note' });
+  det.appendChild(h('label', { class: 'check' }, [en, h('div', {}, [h('div', {}, ['Use this radio (' + N.name + ') ', helpLink(N.help)]), h('div', { class: 'note', text: N.k === 'mc' ? 'A base radio with MeshCore\'s Companion USB firmware, through its own nomad-mesh-bridge. Meshtastic can be on too, with a second base radio.' : 'A base radio with Meshtastic firmware, through nomad-mesh-bridge. MeshCore can be on too, with a second base radio.' })])]));
+  det.appendChild(h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0' }, [h('span', { text: 'Address' }), host, h('span', { text: 'Port' }), port, helpLink(N.help),
+    h('button', { class: 'btn primary small', text: 'Save', title: 'Save and connect', onclick: function () {
+      api(N.api, { enabled: en.checked, host: host.value, port: +port.value }).then(function () { toast(en.checked ? 'Saved. Connecting to the ' + N.name + ' radio…' : 'Saved. ' + N.name + ' is off.'); return refresh(); }).then(function () { setTimeout(redraw, 2500); }).catch(fail);
+    } }),
+    h('button', { class: 'btn small', text: '🔌 Test', title: 'Check that something answers at this address', onclick: function () { out.textContent = 'Testing…'; api('admin/mesh/test', { net: N.k, host: host.value, port: +port.value }).then(function (x) { out.textContent = x.text; }).catch(fail); } }),
+    h('button', { class: 'btn small', text: '↻ Refresh', title: 'Show the newest status', onclick: redraw }),
+    N.k === 'mc' && r.ok ? h('button', { class: 'btn small', text: '📣 Send an Advert', title: 'The base radio announces itself, so radios nearby can add it as a contact', onclick: function () { api(N.api, { advert: true }).then(function () { toast('Advert sent.'); }).catch(fail); } }) : null]));
+  det.appendChild(out);
+  det.appendChild(h('div', { class: 'note', text: 'Leave the address as auto when the USB radio is plugged into nomad1 and its nomad-mesh-bridge is running (see the directions). Port ' + N.port + '.' }));
+  if (N.k === 'mc' && r.ok && r.radio && r.radio.freq) det.appendChild(h('div', { class: 'note', text: 'Base radio: ' + r.radio.freq.toFixed(3) + ' MHz · ' + r.radio.bw + ' kHz · SF' + r.radio.sf + ' · CR' + r.radio.cr + '. Every radio must use the same settings.' }));
+  if (!st.enabled) { p.appendChild(det); return; }
+  // chats
+  var ct = h('table', { class: 'list' }, [h('tr', {}, [h('th', { text: 'Chat' }), h('th', {}, [h('span', { text: 'Goes over ' + N.name }), helpLink('meshchats')])])]);
+  r.chats.forEach(function (x) {
+    var c = C(x.id) || { id: x.id, type: x.type, name: x.name, members: x.members };
+    var name = x.type === 'everyone' ? '👥 Everyone' : x.type === 'group' ? (c.emoji || '💬') + ' ' + x.name : '👤 ' + x.members.map(function (pid) { return P(pid).name; }).join(' & ');
+    ct.appendChild(h('tr', {}, [h('td', { text: name }), h('td', {}, [meshSelect(c, x.mode, r.channels, redraw, N.k, r.max_ch), x.type === 'dm' && x.mode === 'auto' ? h('div', { class: 'note', text: x.now ? 'Now: goes to the radio' : 'Now: neither has a ' + N.name + ' radio linked' }) : null])]));
+  });
+  det.appendChild(h('h4', { text: '💬 Chats' }));
+  det.appendChild(h('p', { class: 'note', text: N.k === 'mc' ?
+    'One chat per channel. MeshCore\'s channel 0 is usually Public: its key is known to everyone, so strangers nearby can read and write there. For family only, use a private or hashtag channel (for example #ourfamily) on all your radios. Direct messages go to the person\'s own MeshCore radio when they have one.' :
+    'One chat per radio channel. Channel 0 is the radio\'s primary channel: on the default public channel (LongFast), strangers nearby can read and write in that chat. For family only, give your radios a private primary channel, or link Everyone to a private secondary channel. Direct messages go to the person\'s own radio when they have one.' }));
+  det.appendChild(ct);
+  // radios
+  det.appendChild(h('h4', {}, [h('span', { text: '📻 Radios' }), N.k === 'mc' ? helpLink('meshadvert') : null]));
+  det.appendChild(h('p', { class: 'note', text: (N.k === 'mc' ? 'MeshCore radios show here once the base radio has heard their Advert (in the MeshCore app: Advert). A direct message can only go to a radio listed here. ' : '') + 'Match each radio to a person, so its messages show under their name and picture and their direct messages reach it. A radio nobody matched shows as its own 📡 person the first time it sends a message. Anyone can also link their own radio in ⚙ › 👤 My profile › 📡 My radios.' }));
+  var rt = h('table', { class: 'list' }, [h('tr', {}, [h('th', { text: 'Radio' }), h('th', { text: 'Last heard' }), h('th', { text: N.k === 'mc' ? 'Hops' : 'Battery · hops' }), h('th', { text: 'Position' }), h('th', { text: 'This is' })])]);
+  var real = people().filter(function (x) { return !x.deleted && !x.radio; });
+  if (!r.nodes.length) rt.appendChild(h('tr', {}, [h('td', { colspan: 5, class: 'note', text: r.ok ? (N.k === 'mc' ? 'No radios heard yet. Send an Advert from each radio.' : 'No other radios heard yet.') : 'Connect the base radio to see the radios it has heard.' })]));
+  r.nodes.forEach(function (n) {
+    var sel = h('select', { title: 'Who carries this radio' });
+    sel.appendChild(h('option', { value: '', text: n.radio_only ? '📡 Its own person (not matched)' : '— Not matched —', selected: !n.pid || n.radio_only }));
+    if (n.radio_only) sel.appendChild(h('option', { value: 'new', text: '＋ Make "' + (P(n.pid).name) + '" a full person' }));
+    real.forEach(function (x) { sel.appendChild(h('option', { value: x.id, text: x.name, selected: x.id === n.pid })); });
+    sel.onchange = function () {
+      var target = sel.value, txt = target === 'new' ? 'Make <b>' + esc(P(n.pid).name) + '</b> a full person? They can then sign in on a device too.' :
+        target ? 'Radio <b>' + esc(n.long || n.id) + '</b> is <b>' + esc(P(target).name) + '</b>?' + (n.radio_only ? ' Its messages so far move to ' + esc(P(target).name) + '.' : '') : 'Unmatch radio <b>' + esc(n.long || n.id) + '</b>?';
+      confirmBox('Radio', txt, 'Save').then(function (ok) {
+        if (!ok) { redraw(); return; }
+        api(N.api, { match: { node: n.id, pid: target } }).then(function () { toast('Saved.'); return refresh(); }).then(redraw).catch(fail);
+      });
+    };
+    var third = N.k === 'mc' ? (n.hops != null ? (n.hops === 0 ? 'direct' : n.hops + (n.hops === 1 ? ' hop' : ' hops')) : 'flood (no path yet)')
+      : (n.battery != null ? (n.battery > 100 ? '🔌' : n.battery + '%') : '—') + ' · ' + (n.hops != null ? n.hops + (n.hops === 1 ? ' hop' : ' hops') : '?');
+    rt.appendChild(h('tr', {}, [h('td', {}, [h('b', { text: n.long || n.id }), h('div', { class: 'note', text: (n.short ? n.short + ' · ' : '') + n.id })]), h('td', { class: 'note', text: agoText(n.heard) }),
+      h('td', { class: 'note', text: third }),
+      h('td', { class: 'note', text: n.pos ? '📍 ' + agoText(n.pos) : '—', title: n.pos ? 'Last position report' : (N.k === 'mc' ? 'This radio\'s Advert has no location (share location is off, or no GPS)' : 'This radio hasn\'t sent a position (no GPS, position off, or reduced precision on a channel the base radio doesn\'t share)') }), h('td', {}, [sel])]));
+  });
+  det.appendChild(rt);
+  p.appendChild(det);
+}
 function setMesh(p, redraw) {
   p.appendChild(h('p', { class: 'note', text: 'Loading…' }));
-  api('admin/mesh').then(function (r) {
+  Promise.all([api('admin/mesh'), api('admin/meshcore')]).then(function (rs) {
+    var r = rs[0], rc = rs[1];
     p.innerHTML = '';
     var st = r.settings;
-    var stat = !st.enabled ? '⚪ Off. Turn it on below.' : r.ok ? '🟢 Connected to <b>' + esc(r.base) + '</b> (' + esc(r.base_id) + ')' + (r.fw ? ' · firmware ' + esc(r.fw) : '') + ' · ' + r.nodes.filter(function (n) { return n.heard; }).length + ' radios heard · last packet ' + esc(agoText(r.last_packet)) + (r.queue ? ' · <b>' + r.queue + '</b> waiting to send' : '')
-      : '🔴 Not connected to ' + esc(r.addr) + (r.error ? ': ' + esc(r.error) : ' — connecting…') + (r.queue ? ' · <b>' + r.queue + '</b> waiting to send' : '');
-    p.appendChild(h('div', { class: 'warnbox', html: stat }));
-    // connection
-    var en = h('input', { type: 'checkbox', checked: st.enabled });
-    var host = h('input', { type: 'text', value: st.host, style: 'width:170px', title: 'auto = nomad1 itself (where nomad-mesh-bridge runs). Or the radio\'s IP address.' });
-    var port = numBox(st.port, 1, 65535, 80);
-    var out = h('div', { class: 'note' });
-    p.appendChild(h('div', { class: 'isec', style: 'border:1px solid var(--line);border-radius:10px;margin:10px 0;background:#fbfaf5' }, [
-      h('h4', { style: 'margin:0 0 6px' }, [h('span', { text: 'Base radio connection' }), helpLink('mesh')]),
-      h('label', { class: 'check' }, [en, h('div', {}, [h('div', { text: 'Use a Meshtastic radio' }), h('div', { class: 'note', text: 'Chats marked 📡 also go over the LoRa radio. Everything else works the same with or without the radio.' })])]),
-      h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0' }, [h('span', { text: 'Address' }), host, h('span', { text: 'Port' }), port, helpLink('mesh'),
-        h('button', { class: 'btn primary small', text: 'Save', onclick: function () {
-          api('admin/mesh', { enabled: en.checked, host: host.value, port: +port.value }).then(function () { toast(en.checked ? 'Saved. Connecting to the radio…' : 'Saved. Meshtastic is off.'); return refresh(); }).then(function () { setTimeout(redraw, 2500); }).catch(fail);
-        } }),
-        h('button', { class: 'btn small', text: '🔌 Test', title: 'Check that something answers at this address', onclick: function () { out.textContent = 'Testing…'; api('admin/mesh/test', { host: host.value, port: +port.value }).then(function (x) { out.textContent = x.text; }).catch(fail); } }),
-        h('button', { class: 'btn small', text: '↻ Refresh', onclick: redraw })]),
-      out,
-      h('div', { class: 'note', text: 'Leave the address as auto when the USB radio is plugged into nomad1 and nomad-mesh-bridge is running (see the directions). Port 4403.' })]));
-    // chats
-    var ct = h('table', { class: 'list' }, [h('tr', {}, [h('th', { text: 'Chat' }), h('th', {}, [h('span', { text: 'Goes over the radio' }), helpLink('meshchats')])])]);
-    r.chats.forEach(function (x) {
-      var c = C(x.id) || { id: x.id, type: x.type, name: x.name, members: x.members };
-      var name = x.type === 'everyone' ? '👥 Everyone' : x.type === 'group' ? (c.emoji || '💬') + ' ' + x.name : '👤 ' + x.members.map(function (pid) { return P(pid).name; }).join(' & ');
-      ct.appendChild(h('tr', {}, [h('td', { text: name }), h('td', {}, [meshSelect(c, x.mode, r.channels, redraw), x.type === 'dm' && x.mode === 'auto' ? h('div', { class: 'note', text: x.now ? 'Now: goes to the radio' : 'Now: neither has a radio linked' }) : null])]));
-    });
-    p.appendChild(h('h4', { text: '💬 Chats' }));
-    p.appendChild(h('p', { class: 'note', text: 'One chat per radio channel. Channel 0 is the radio\'s primary channel: on the default public channel (LongFast), strangers nearby can read and write in that chat. For family only, give your radios a private primary channel, or link Everyone to a private secondary channel. Direct messages go to the person\'s own radio when they have one.' }));
-    p.appendChild(ct);
-    // radios
-    p.appendChild(h('h4', { text: '📻 Radios' }));
-    p.appendChild(h('p', { class: 'note', text: 'Match each radio to a person, so its messages show under their name and picture and their direct messages reach it. A radio nobody matched shows as its own 📡 person the first time it sends a message. Anyone can also link their own radio in ⚙ › 👤 My profile › 📡 My radio.' }));
-    var rt = h('table', { class: 'list' }, [h('tr', {}, [h('th', { text: 'Radio' }), h('th', { text: 'Last heard' }), h('th', { text: 'Battery · hops' }), h('th', { text: 'Position' }), h('th', { text: 'This is' })])]);
-    var real = people().filter(function (x) { return !x.deleted && !x.radio; });
-    if (!r.nodes.length) rt.appendChild(h('tr', {}, [h('td', { colspan: 5, class: 'note', text: r.ok ? 'No other radios heard yet.' : 'Connect the base radio to see the radios it has heard.' })]));
-    r.nodes.forEach(function (n) {
-      var sel = h('select', {});
-      sel.appendChild(h('option', { value: '', text: n.radio_only ? '📡 Its own person (not matched)' : '— Not matched —', selected: !n.pid || n.radio_only }));
-      if (n.radio_only) sel.appendChild(h('option', { value: 'new', text: '＋ Make "' + (P(n.pid).name) + '" a full person' }));
-      real.forEach(function (x) { sel.appendChild(h('option', { value: x.id, text: x.name, selected: x.id === n.pid })); });
-      sel.onchange = function () {
-        var target = sel.value, txt = target === 'new' ? 'Make <b>' + esc(P(n.pid).name) + '</b> a full person? They can then sign in on a device too.' :
-          target ? 'Radio <b>' + esc(n.long || n.id) + '</b> is <b>' + esc(P(target).name) + '</b>?' + (n.radio_only ? ' Its messages so far move to ' + esc(P(target).name) + '.' : '') : 'Unmatch radio <b>' + esc(n.long || n.id) + '</b>?';
-        confirmBox('Radio', txt, 'Save').then(function (ok) {
-          if (!ok) { redraw(); return; }
-          api('admin/mesh', { match: { node: n.id, pid: target } }).then(function () { toast('Saved.'); return refresh(); }).then(redraw).catch(fail);
-        });
-      };
-      rt.appendChild(h('tr', {}, [h('td', {}, [h('b', { text: n.long || n.id }), h('div', { class: 'note', text: (n.short ? n.short + ' · ' : '') + n.id })]), h('td', { class: 'note', text: agoText(n.heard) }),
-        h('td', { class: 'note', text: (n.battery != null ? (n.battery > 100 ? '🔌' : n.battery + '%') : '—') + ' · ' + (n.hops != null ? n.hops + (n.hops === 1 ? ' hop' : ' hops') : '?') }),
-        h('td', { class: 'note', text: n.pos ? '📍 ' + agoText(n.pos) : '—', title: n.pos ? 'Last position report' : 'This radio hasn\'t sent a position (no GPS, position off, or reduced precision on a channel the base radio doesn\'t share)' }), h('td', {}, [sel])]));
-    });
-    p.appendChild(rt);
-    // 1.1.2: share positions with Nomad Navigator
+    p.appendChild(h('p', { class: 'note' }, ['Nomad Messages can use a Meshtastic radio, a MeshCore radio, both, or neither. Each one is turned on by itself. Without a radio, everything works the same. ', helpLink('mesh'), ' ', helpLink('meshchoose')]));
+    netBox(p, RNETS[0], r, redraw);
+    netBox(p, RNETS[1], rc, redraw);
+    if (st.enabled && rc.settings.enabled) p.appendChild(h('div', { class: 'okbox' }, ['🔀 Both networks are on. In a chat that uses both, a message from a radio on one network is also sent out on the other (never back to the network it came from). ', helpLink('meshrelay')]));
+    // catch-up (both networks)
+    var cu = st.catchup || {};
+    var cuOn = h('input', { type: 'checkbox', checked: !!cu.enabled, title: 'Off to start. When on, nomad1 re-sends missed radio messages to a radio that comes back in range.' });
+    var cuAway = numBox(cu.away_min || 30, 5, 1440, 70), cuMax = numBox(cu.max || 10, 1, 50, 60), cuHours = numBox(cu.hours || 2, 1, 72, 60);
+    cuAway.title = 'How long a radio must be unheard before it counts as away (and the least time between two catch-ups for the same radio)';
+    cuMax.title = 'The most messages sent in one catch-up'; cuHours.title = 'Messages older than this are not sent';
+    p.appendChild(h('div', { class: 'isec', style: BOXSTYLE }, [
+      h('h4', { style: 'margin:0 0 6px' }, [h('span', { text: '🔁 Catch-up' }), helpLink('meshcatch')]),
+      h('label', { class: 'check' }, [cuOn, h('div', {}, [h('div', {}, ['Catch up radios that come back in range ', helpLink('meshcatch')]), h('div', { class: 'note', text: 'When a person\'s radio is heard again after being away, nomad1 sends it, as direct messages, the radio messages it missed in that person\'s chats ("📬 You missed 4 messages"). Messages the radio already confirmed are skipped. Uses airtime: keep the numbers small.' })])]),
+      h('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0' }, [h('span', { text: 'Away for at least' }), cuAway, h('span', { text: 'minutes · at most' }), cuMax, h('span', { text: 'messages · none older than' }), cuHours, h('span', { text: 'hours' }), helpLink('meshcatch')]),
+      h('button', { class: 'btn small', text: 'Save', onclick: function () { api('admin/mesh', { catchup: { enabled: cuOn.checked, away_min: +cuAway.value, max: +cuMax.value, hours: +cuHours.value } }).then(function () { toast('Saved.'); return refresh(); }).then(redraw).catch(fail); } })]));
+    // 1.1.2: share positions with Nomad Navigator (both networks)
     var sh = st.share || { enabled: false, key: '' };
     var shOn = h('input', { type: 'checkbox', checked: !!sh.enabled });
     var shKey = h('input', { type: 'text', value: sh.key || '', placeholder: 'Press Make one', style: 'width:300px;font-family:monospace', autocomplete: 'off' });
     var shSave = function () {
       api('admin/mesh', { share: { key: shKey.value.trim(), enabled: shOn.checked } }).then(function () { toast(shOn.checked ? 'Saved. Nomad Navigator can show the radios now.' : 'Saved. Positions are not shared.'); return refresh(); }).then(redraw).catch(function (e) { shOn.checked = false; fail(e); });
     };
-    p.appendChild(h('div', { class: 'isec', style: 'border:1px solid var(--line);border-radius:10px;margin-top:14px;background:#fbfaf5' }, [
+    p.appendChild(h('div', { class: 'isec', style: BOXSTYLE }, [
       h('h4', { style: 'margin:0 0 6px' }, [h('span', { text: '🧭 Share radio positions with Nomad Navigator' }), helpLink('meshpos')]),
-      h('p', { class: 'note', text: 'Radios that send their position (GPS radios, radios using a phone\'s location, or a fixed position) can show on Nomad Navigator\'s map. ' + (r.positions ? r.positions + ' radio' + (r.positions === 1 ? ' has' : 's have') + ' a position now.' : 'No positions heard yet.') + (r.share_last ? ' Nomad Navigator last asked ' + agoText(r.share_last) + '.' : '') }),
+      h('p', { class: 'note', text: 'Radios that send their position (Meshtastic position reports, or MeshCore Adverts with a location) can show on Nomad Navigator\'s map. ' + (r.positions ? r.positions + ' radio' + (r.positions === 1 ? ' has' : 's have') + ' a position now.' : 'No positions heard yet.') + (r.share_last ? ' Nomad Navigator last asked ' + agoText(r.share_last) + '.' : '') }),
       h('label', { class: 'check' }, [shOn, h('div', {}, [h('div', { text: 'Share radio positions with Nomad Navigator' }), h('div', { class: 'note', text: 'Only an app that knows the key can read them. Who sees them is chosen in Nomad Navigator (⚙ › Admin › 📡 Radio positions).' })])]),
       h('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0' }, [h('span', { text: 'Shared key' }), shKey,
-        h('button', { class: 'btn small', text: 'Make one', onclick: function () { var a = new Uint8Array(16); crypto.getRandomValues(a); shKey.value = Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); } }),
-        h('button', { class: 'btn small', text: '📋 Copy', onclick: function () { copyText(shKey.value); } }),
+        h('button', { class: 'btn small', text: 'Make one', title: 'Make a new random key', onclick: function () { var a = new Uint8Array(16); crypto.getRandomValues(a); shKey.value = Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); } }),
+        h('button', { class: 'btn small', text: '📋 Copy', title: 'Copy the key', onclick: function () { copyText(shKey.value); } }),
         h('button', { class: 'btn primary small', text: 'Save', onclick: shSave })]),
       h('div', { class: 'note', text: 'Paste the same key in Nomad Navigator › ⚙ › Admin › 📡 Radio positions › Shared key. Positions stay on nomad1; they aren\'t in backups.' })]));
-    // other settings
+    // other settings (both networks)
     var ks = h('input', { type: 'checkbox', checked: st.kids_send });
     var rm = numBox(st.reply_min, 1, 1440, 70);
-    p.appendChild(h('div', { class: 'isec', style: 'border:1px solid var(--line);border-radius:10px;margin-top:14px;background:#fbfaf5' }, [
-      h('h4', { style: 'margin:0 0 6px', text: 'More' }),
-      h('label', { class: 'check' }, [ks, h('div', {}, [h('div', {}, ['Children (Simple view) can send over the radio ', helpLink('meshchats')]), h('div', { class: 'note', text: 'Off: their messages stay on nomad1 (they still see radio messages). Radio airtime is shared by everyone nearby.' })])]),
+    p.appendChild(h('div', { class: 'isec', style: BOXSTYLE }, [
+      h('h4', { style: 'margin:0 0 6px', text: 'More (both networks)' }),
+      h('label', { class: 'check' }, [ks, h('div', {}, [h('div', {}, ['Children (Simple view) can send over the radio ', helpLink('simple')]), h('div', { class: 'note', text: 'Off: their messages stay on nomad1 (they still see radio messages), and they aren\'t passed on between networks. Radio airtime is shared by everyone nearby.' })])]),
       h('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0' }, [h('span', { text: 'A plain reply from a radio goes to the chat that last messaged it, for' }), rm, h('span', { text: 'minutes' }), helpLink('myradio')]),
       h('button', { class: 'btn small', text: 'Save', onclick: function () { api('admin/mesh', { kids_send: ks.checked, reply_min: +rm.value }).then(function () { toast('Saved.'); return refresh(); }).then(redraw).catch(fail); } })]));
   }).catch(function (e) { p.innerHTML = ''; fail(e); });
 }
 function myRadioSection(p, redraw) {
-  var box = h('div', { style: 'margin-top:16px' }, [h('h4', {}, [h('span', { text: '📡 My radio' }), helpLink('myradio')])]);
+  var box = h('div', { style: 'margin-top:16px' }, [h('h4', {}, [h('span', { text: '📡 My radios' }), helpLink('myradio')])]);
   p.appendChild(box);
   api('me/radio').then(function (r) {
     if (r.radios.length) r.radios.forEach(function (x) {
-      box.appendChild(h('div', { class: 'irow' }, [h('span', { text: '📻 ' + (x.long || x.id) + ' · ' + x.id + ' · ' + agoText(x.heard) }),
-        h('button', { class: 'btn small', text: 'Unlink', onclick: function () { confirmBox('Unlink radio?', 'Unlink <b>' + esc(x.long || x.id) + '</b> from you? Your messages stay.', 'Unlink', 'danger').then(function (ok) { if (ok) api('me/radio', { unlink: x.id }).then(function () { return refresh(); }).then(redraw).catch(fail); }); } })]));
+      box.appendChild(h('div', { class: 'irow' }, [h('span', { text: '📻 ' + rnet(x.net).name + ': ' + (x.long || x.id) + ' · ' + x.id + ' · ' + agoText(x.heard) }),
+        h('button', { class: 'btn small', text: 'Unlink', title: 'This radio is no longer yours', onclick: function () { confirmBox('Unlink radio?', 'Unlink <b>' + esc(x.long || x.id) + '</b> from you? Your messages stay.', 'Unlink', 'danger').then(function (ok) { if (ok) api('me/radio', { unlink: x.id }).then(function () { return refresh(); }).then(redraw).catch(fail); }); } })]));
     });
     else box.appendChild(h('p', { class: 'note', text: 'No radio linked to you yet.' }));
-    box.appendChild(h('button', { class: 'btn', text: '📡 Link my radio', onclick: function () {
+    box.appendChild(h('p', { class: 'note', text: 'You can link one radio on each network that\'s on' + (netOn('mt') && netOn('mc') ? ' (Meshtastic and MeshCore)' : '') + '.' }));
+    box.appendChild(h('button', { class: 'btn', text: '📡 Link my radio', title: 'Get a 4-digit code to send from your radio', onclick: function () {
       api('me/radio', { code: true }).then(function (x) {
-        modal('📡 Link my radio', '<p>On your phone, open the <b>Meshtastic</b> app connected to <b>your</b> radio.</p><ol><li>Find <b>' + esc(x.base || 'the base radio') + '</b> in the node list.</li><li>Send it a <b>direct message</b> with just this code:</li></ol>' +
-          '<p style="font-size:2em;font-weight:700;text-align:center;letter-spacing:.2em">' + esc(x.code) + '</p><p class="note">The code works for 15 minutes. Your radio gets "✓ Nomad Messages: this radio is now ' + esc(me().name) + '." Then close this box.</p>', [{ text: 'Done', cls: 'primary', click: function (close) { close(); refresh().then(redraw); } }]);
+        var where = [];
+        if (x.mt_on) where.push('<li><b>Meshtastic radio:</b> in the <b>Meshtastic</b> app connected to your radio, find <b>' + esc(x.base || 'the base radio') + '</b> in the node list and send it a <b>direct message</b> with just this code.</li>');
+        if (x.mc_on) where.push('<li><b>MeshCore radio:</b> in the <b>MeshCore</b> app connected to your radio, open <b>' + esc(x.mc_base || 'the base radio') + '</b> in Contacts and send it this code as a message. (Not listed? Send an Advert from your radio, and ask an Admin to press 📣 Send an Advert.)</li>');
+        modal('📡 Link my radio', '<p>Send this code from <b>your</b> radio:</p><ul>' + where.join('') + '</ul>' +
+          '<p style="font-size:2em;font-weight:700;text-align:center;letter-spacing:.2em">' + esc(x.code) + '</p><p class="note">The code works for 15 minutes, on either network. Your radio gets "✓ Nomad Messages: this radio is now ' + esc(me().name) + '." Then close this box.</p>', [{ text: 'Done', cls: 'primary', click: function (close) { close(); refresh().then(redraw); } }]);
       }).catch(fail);
     } }));
     var snd = h('input', { type: 'checkbox', checked: r.send, onchange: function (e) { api('me/radio', { send: e.target.checked }).then(function () { toast('Saved.'); }).catch(fail); } });
-    box.appendChild(h('label', { class: 'check', style: 'margin-top:8px' }, [snd, h('div', {}, [h('div', { text: 'Send my chats to my radio too' }), h('div', { class: 'note', text: 'Direct messages and group chats set to "each member\'s own radio" also go to your radio, so you get them out of Wi-Fi range. Untick if you only use the radio sometimes.' })])]));
+    box.appendChild(h('label', { class: 'check', style: 'margin-top:8px' }, [snd, h('div', {}, [h('div', { text: 'Send my chats to my radios too' }), h('div', { class: 'note', text: 'Direct messages and group chats set to "each member\'s own radio" also go to your radios, so you get them out of Wi-Fi range. Untick if you only use the radio sometimes.' })])]));
   }).catch(function () { box.appendChild(h('p', { class: 'note', text: 'Needs a connection to nomad1.' })); });
 }
 
@@ -2312,13 +2378,13 @@ function summary(c) {
   }
   return { id: c.id, type: c.type, name: c.name || '', emoji: c.emoji || '', picture: c.picture, members: c.members, created_by: c.created_by,
     last_ts: last ? last.ts : (c.created || 0), last_from: last ? last.from : null, last_id: last ? last.id : null, preview: preview, unread: unread,
-    member: true, pinned: !!c.pinned, purge_rev: c.purge_rev || 0, count: msgs.length, mesh: c.mesh || null };
+    member: true, pinned: !!c.pinned, purge_rev: c.purge_rev || 0, count: msgs.length, mesh: c.mesh || null, mcore: c.mcore || null };
 }
 function buildState() {
   var convs = M.convs.map(summary);
   if (NET.online && M.me.role === 'admin') adminExtra.forEach(function (c) { if (!mConv(c.id)) convs.push(c); });
   return { rev: M.rev, tick: lastTick, me: M.me, version: M.version, people: M.people, conversations: convs, typing: NET.online ? (M.typing || {}) : {},
-    settings: M.settings || {}, admin: M.admin, last_used: M.last_used, unused_warn: M.unused_warn || [], android: M.android || {}, server_name: M.server_name || '', my_sounds: M.my_sounds || [], kid: M.kid || null, my_reacts: M.my_reacts || [], mesh: M.mesh || null,
+    settings: M.settings || {}, admin: M.admin, last_used: M.last_used, unused_warn: M.unused_warn || [], android: M.android || {}, server_name: M.server_name || '', my_sounds: M.my_sounds || [], kid: M.kid || null, my_reacts: M.my_reacts || [], mesh: M.mesh || null, mcore: M.mcore || null, radio_catchup: !!M.radio_catchup,
     must_change: false, restored_at: M.restored_at || 0 };
 }
 function localMessages(cid) {
@@ -2476,7 +2542,7 @@ function mergeSync(r) {
     if (mine > (M.reads[c.id][myId] || 0)) M.reads[c.id][myId] = mine;
   });
   M.convs = r.convs;
-  ['rev', 'me', 'people', 'settings', 'admin', 'typing', 'version', 'android', 'unused_warn', 'last_used', 'server_name', 'restored_at', 'my_sounds', 'kid', 'my_reacts', 'mesh'].forEach(function (k) { M[k] = r[k]; });
+  ['rev', 'me', 'people', 'settings', 'admin', 'typing', 'version', 'android', 'unused_warn', 'last_used', 'server_name', 'restored_at', 'my_sounds', 'kid', 'my_reacts', 'mesh', 'mcore', 'radio_catchup'].forEach(function (k) { M[k] = r[k]; });
   M.lastSync = Date.now();
   saveMirror();
   // keep every picture on the phone; drop ones nomad1 no longer has

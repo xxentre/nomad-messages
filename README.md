@@ -15,6 +15,11 @@ A private chat app for your family or group, as a custom app for [Project NOMAD]
 - **Simple view for children:** no switching person or signing out, no deleting, a time limit for editing, and an emoji limit. Their device stays theirs.
 - **Devices** list: the server remembers each browser and phone that signs in, and whose it is.
 
+**Radios (optional)**
+- Meshtastic and MeshCore LoRa radios carry chats beyond Wi-Fi, each turned on by itself
+- Match radios to people, direct messages to a person's radio, groups on a channel or to each member's radio
+- Messages passed between the two networks when a chat uses both, and catch-up for radios that come back in range
+
 **Looking after it**
 - **Export** a conversation (web page or text), **full backup and restore**, automatic nightly backups (5 kept to start), and optional automatic cleanup of old messages and pictures.
 - Built-in **❓ Help** (works offline) and **ℹ️ About** with every version.
@@ -29,6 +34,7 @@ A private chat app for your family or group, as a custom app for [Project NOMAD]
 | **N-Messages for Android** *(optional, separate)* | The Android app: notifications with the app closed, Reply from the notification, and every chat kept on the phone for use away from home. Built on your NOMAD server and offered at `http://<server>:8580/android`. Its code isn't in this repository yet. |
 | **N-Messages for Mac** *(optional, separate)* | A Mac app (Apple silicon, macOS 13+) that stays in the menu bar with notifications. Its code isn't in this repository yet. |
 | **Meshtastic LoRa radios** *(optional)* | Plug a Meshtastic radio into the NOMAD server by USB and chats also travel over the radio mesh, so people out of Wi-Fi range can take part from the Meshtastic phone app with their own radio. The small helper **nomad-mesh-bridge** (in `mesh-bridge/`) passes the USB radio to Nomad Messages. Needs Meshtastic firmware 2.5 or newer for encrypted direct messages. |
+| **MeshCore LoRa radios** *(optional, 1.2.0)* | The same with a **MeshCore** base radio (Companion USB firmware) and the MeshCore phone app, through a second copy of nomad-mesh-bridge. Use Meshtastic, MeshCore, both (two base radios: messages are passed between them) or neither. |
 | **Nomad Navigator** *(optional)* | Nomad Messages can share the radios' positions with [Nomad Navigator](https://github.com/xxentre/nomad-navigator) so they show on its map, protected by a key both apps share. Off until an Admin turns it on. |
 
 Without a radio, or without the phone apps, everything works the same in the browser.
@@ -46,7 +52,7 @@ Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
 ## Security
 
-Nomad Messages is made for a home or camp network. **Don't expose port 8580 (or the bridge's port 4403) to the internet.** Report security problems privately: see [SECURITY.md](SECURITY.md).
+Nomad Messages is made for a home or camp network. **Don't expose port 8580 (or the bridges' ports 4403 and 4404) to the internet.** Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## License
 
