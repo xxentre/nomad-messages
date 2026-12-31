@@ -1,10 +1,19 @@
-# Nomad Messages 1.2.1: Build and Install on nomad1
+# Nomad Messages 1.2.2: Build and Install on nomad1
 
 Nomad Messages is a private chat app for your family or group. It runs on nomad1, so it needs no internet. Messages show up on every device on your network within about a second.
 
 You can send text, **pictures** (up to 6 per message) and **emojis**. There is an **Everyone** chat with all people in it, plus **direct messages** between two people and **group chats**. You can also reply, react with an emoji, edit or delete a message, see who has read it, and search.
 
-**New in 1.2.1: security hardening.** GitHub's code scanning (CodeQL) flagged 13 places where a name sent by a browser reached a file path or a download header. Each was already checked, so none was a real hole, but 1.2.1 now takes those names only from nomad1's own lists and adds a length limit to one slow pattern, so the alerts close. Nothing else changes: same screens, same data, same radios. See **Changes in 1.2.1** below.
+**New in 1.2.2, with nomad-mesh-bridge 1.0.2: radios that stay connected.** A tester's MeshCore radio kept dropping after a minute or two. The cause: the bridge lets one program use a radio at a time, and each new connection knocked the old one off, so two programs (Nomad Messages and MeshMonitor) took turns every minute. Now:
+- **The program using a radio keeps it.** Another one is turned away with a clear message (⚙ › 📡 Radios says **Another program is using this radio**) until the first has been quiet for about 5½ minutes.
+- **The bridge follows the radio by its permanent name**, so it reconnects by itself when the radio resets, even if it comes back under a new name like `ttyACM0`.
+- **🔌 Test** no longer knocks off the live connection.
+- If the radio doesn't answer, Nomad Messages says it may be set up in the wrong box (a MeshCore radio as Meshtastic, or the other way round).
+- **New Help topics:** **One program per radio** (with ways to use MeshMonitor too), **Two base radios at once**, and **Radio troubleshooting**, with a "don't do this" list (also below as **Radios: don't do this**).
+
+**If you use a radio, update the bridge too: Step 10i.** See **Changes in 1.2.2** below.
+
+**In 1.2.1: security hardening.** GitHub's code scanning (CodeQL) flagged 13 places where a name sent by a browser reached a file path or a download header. Each was already checked, so none was a real hole, but 1.2.1 now takes those names only from nomad1's own lists and adds a length limit to one slow pattern, so the alerts close. Nothing else changes: same screens, same data, same radios. See **Changes in 1.2.1** below.
 
 **In 1.2.0: MeshCore radios, alongside Meshtastic.** Nomad Messages can now use a **MeshCore** base radio as well as (or instead of) a **Meshtastic** one. ⚙ › 📡 Radios › Meshtastic is now **⚙ › 📡 Radios**, with a **Meshtastic** box and a **MeshCore** box, each with its own **Use this radio** tick box: use one, both or neither. Your Meshtastic setup carries over as it is. When a chat uses both networks, a message from a radio on one is **passed on to the other**. New **🔁 Catch-up** (off to start) sends a radio that comes back in range the messages it missed. Help has 5 new topics. See **Step 10B (MeshCore)**, **Step 10C (Catch-up)** and **Changes in 1.2.0** below. The bridge doesn't change (it stays 1.0.1), and MeshCore uses a second copy of it.
 
@@ -34,7 +43,7 @@ Every person has their own **PIN**. Each person has a **"No PIN for this person"
 ## App info for Nomad
 | Field | Value |
 |---|---|
-| Docker Image | `local/nomad-messages:1.2.1` |
+| Docker Image | `local/nomad-messages:1.2.2` |
 | Display name | `Nomad Messages` |
 | Category | `Productivity` |
 | Icon | `Notes` |
@@ -47,10 +56,10 @@ Every person has their own **PIN**. Each person has a **"No PIN for this person"
 - `public/`, which holds the web page: `index.html`, `app.js`, `app.css`, `emoji.js` (the built-in emoji list, so emojis work offline), `help.js` (the Help topics, so Help works offline), `qr.js` (makes the QR code on nomad1, no internet needed; the free MIT-licensed qrcode-generator library) and `favicon.svg`.
 - `mesh-bridge/` (new in 1.1.0): `bridge.py` and its `Dockerfile` (6 lines) for **nomad-mesh-bridge**, the helper for a USB base radio (Meshtastic or MeshCore: it only passes bytes along). Built only if you use a radio (Step 10). It is **not** added to Project NOMAD.
 - The files for GitHub (new in 1.2.0): `README.md`, `LICENSE`, `SECURITY.md`, `THIRD-PARTY-NOTICES.md`, `RELEASING.md`, `.gitignore`, `.gitattributes`, `scripts/check-version.sh` and `.github/`. They're only for the public repository; nomad1 doesn't use them, and Step 1 copies them along harmlessly.
-- The **ready-made image** files (new after 1.2.1, optional): `.github/workflows/image.yml` (GitHub builds the images) and `scripts/install.sh` (the quick install). See **Ready-made image and quick install** below. Building it yourself, as in these steps, works exactly as before.
+- The **ready-made image** files (new in 1.2.1, optional): `.github/workflows/image.yml` (GitHub builds the images) and `scripts/install.sh` (the quick install). See **Ready-made image and quick install** below. Building it yourself, as in these steps, works exactly as before.
 - These directions twice: as `nomad-messages-build-steps.md`, and as **Nomad Messages - Install Directions.html**. Double-click the HTML file, then use the Copy buttons.
 
-**The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.2.0).** Your people, PINs, conversations, messages, pictures, settings and backups all carry over. **When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.** Step 10 (the radios) is optional, any time later. **Updating from 1.1.2 with a Meshtastic radio:** nothing to redo; your radio settings move into the Meshtastic box.
+**The same steps work for a new install and for updating from any earlier version (1.0.0 to 1.2.1).** Your people, PINs, conversations, messages, pictures, settings and backups all carry over. **When updating, skip Step 4 and Step 8, and in Step 7 edit the existing app instead of adding it.** Step 10 (the radios) is optional, any time later. **Updating from 1.1.2 with a Meshtastic radio:** nothing to redo; your radio settings move into the Meshtastic box.
 
 These files are too big to paste with nano, so copy them with `scp` (Step 1), like you did for Recipe Box and Nomad Docs.
 
@@ -63,12 +72,12 @@ You need two Terminal tabs on the Mac:
 ---
 
 ## Step 1: Unzip and copy to nomad1 (Mac tab)
-Download **nomad-messages-1.2.1.zip** from the chat into Downloads. Then run these in the Mac tab, and enter the admin1 password when asked:
+Download **nomad-messages-1.2.2.zip** from the chat into Downloads. Then run these in the Mac tab, and enter the admin1 password when asked:
 ```bash
 cd ~/Downloads
-rm -rf nm121
-unzip -q nomad-messages-1.2.1.zip -d nm121
-scp -r nm121/nomad-messages admin1@nomad1:~/
+rm -rf nm122
+unzip -q nomad-messages-1.2.2.zip -d nm122
+scp -r nm122/nomad-messages admin1@nomad1:~/
 ```
 Every file should reach **100%**. If you have an older version in `~/nomad-messages` on nomad1, this replaces those files.
 
@@ -81,24 +90,24 @@ ssh admin1@nomad1
 ```bash
 cd ~/nomad-messages
 wc -c Dockerfile server.py public/app.js public/app.css public/emoji.js public/help.js public/qr.js public/index.html mesh-bridge/bridge.py mesh-bridge/Dockerfile
-grep -o 'APP_VERSION = "1.2.1"' server.py
+grep -o 'APP_VERSION = "1.2.2"' server.py
 ```
 You should see these sizes:
 
 | File | Bytes |
 |---|---|
 | `Dockerfile` | 213 |
-| `server.py` | 175728 |
-| `public/app.js` | 222622 |
+| `server.py` | 179332 |
+| `public/app.js` | 222766 |
 | `public/app.css` | 23726 |
 | `public/emoji.js` | 173182 |
-| `public/help.js` | 30868 |
+| `public/help.js` | 40264 |
 | `public/qr.js` | 56694 |
 | `public/index.html` | 498 |
-| `mesh-bridge/bridge.py` | 5737 |
+| `mesh-bridge/bridge.py` | 13216 |
 | `mesh-bridge/Dockerfile` | 190 |
 
-The last line should be `APP_VERSION = "1.2.1"`. If anything is different, run Step 1 again.
+The last line should be `APP_VERSION = "1.2.2"`. If anything is different, run Step 1 again.
 
 ## Step 4: Make the data folder (SSH tab, new install only)
 ```bash
@@ -109,25 +118,25 @@ sudo ls -ld /opt/project-nomad/storage/nomad-messages
 ## Step 5: Build the image (SSH tab)
 ```bash
 cd ~/nomad-messages
-sudo docker build -t local/nomad-messages:1.2.1 .
+sudo docker build -t local/nomad-messages:1.2.2 .
 ```
-Wait for `naming to docker.io/local/nomad-messages:1.2.1` (or `Successfully tagged local/nomad-messages:1.2.1`).
+Wait for `naming to docker.io/local/nomad-messages:1.2.2` (or `Successfully tagged local/nomad-messages:1.2.2`).
 
 ## Step 6 (optional): Quick test (SSH tab)
 If Nomad Messages is already running in Nomad, stop it first, because the test uses the same port.
 ```bash
-sudo docker run --rm -p 8580:8580 -v /opt/project-nomad/storage/nomad-messages:/app local/nomad-messages:1.2.1
+sudo docker run --rm -p 8580:8580 -v /opt/project-nomad/storage/nomad-messages:/app local/nomad-messages:1.2.2
 ```
-You should see `Nomad Messages 1.2.1 listening on port 8580 (data in /app)`. Open **http://nomad1:8580** in Firefox. The tab should say **Nomad Messages**. Press **Ctrl+C** in the SSH tab to stop the test.
+You should see `Nomad Messages 1.2.2 listening on port 8580 (data in /app)`. Open **http://nomad1:8580** in Firefox. The tab should say **Nomad Messages**. Press **Ctrl+C** in the SSH tab to stop the test.
 
 ## Step 7: Add or update the app in Project NOMAD (Firefox)
 1. Open **http://nomad1:8080**.
-2. **New install:** open the custom app / Add App form. **Updating:** edit **Nomad Messages** and change only the Docker Image to `local/nomad-messages:1.2.1`.
+2. **New install:** open the custom app / Add App form. **Updating:** edit **Nomad Messages** and change only the Docker Image to `local/nomad-messages:1.2.2`.
 3. Enter the values below. Each one can be copied.
 
 **Docker Image:**
 ```
-local/nomad-messages:1.2.1
+local/nomad-messages:1.2.2
 ```
 **Display name:**
 ```
@@ -162,7 +171,7 @@ container path:
    - give a **starting PIN** (they must change it at their first sign-in), or leave it empty so **they choose their own PIN the first time they sign in**.
 
 ## Step 9: Each device
-1. Open **http://nomad1:8580** and bookmark it. After an update, press **Cmd+Shift+R** (Mac) or **Ctrl+Shift+R** (Windows) once to load the new version. The bottom of ⚙ Settings should say **Nomad Messages 1.2.1**.
+1. Open **http://nomad1:8580** and bookmark it. After an update, press **Cmd+Shift+R** (Mac) or **Ctrl+Shift+R** (Windows) once to load the new version. The bottom of ⚙ Settings should say **Nomad Messages 1.2.2**.
 2. **Who's using this device?** Tap your name (and type your PIN if it asks). That browser stays signed in as you until you choose **Switch person** or **Sign out** from your name button (top right).
 3. Click anywhere on the page once so the browser allows message sounds. If you see the yellow **"Click anywhere to turn on message sounds"** bar, click it.
 
@@ -202,34 +211,49 @@ echo $RADIO
 ```
 It must show the radio's line from above. If nomad1 has other USB serial devices, set it by hand instead, for example `RADIO=/dev/serial/by-id/usb-RAKwireless_...-if00`.
 
+**Two radios with the same name:** some USB chips have no serial number (for example the CH340, shown as `usb-1a86_USB_Serial-if00-port0`). With two of them plugged in, `/dev/serial/by-id/` shows **only one line** for both. Then name each radio by the **USB socket** it's in instead:
+```bash
+ls -l /dev/serial/by-path/
+```
+Each line is one socket (for example `pci-0000:00:14.0-usb-0:2.1:1.0-port0`). Unplug one radio to see which line is which, then set `RADIO=/dev/serial/by-path/…` (and later `RADIO_MC=/dev/serial/by-path/…`). **Keep each radio in the same socket from then on.** The quick-install script does this by itself.
+
 ### 10c. Build the bridge (SSH tab)
 nomad-mesh-bridge passes the USB radio to Nomad Messages on port **4403** (Meshtastic's network port). Nomad's app form can't give an app a USB device, so the bridge runs next to Nomad, on its own:
 ```bash
 cd ~/nomad-messages/mesh-bridge
-sudo docker build -t local/nomad-mesh-bridge:1.0.1 .
+sudo docker build -t local/nomad-mesh-bridge:1.0.2 .
 ```
-Wait for `naming to docker.io/local/nomad-mesh-bridge:1.0.1`. It uses the same `python:3.12-slim` base image, so no internet is needed.
+Wait for `naming to docker.io/local/nomad-mesh-bridge:1.0.2`. It uses the same `python:3.12-slim` base image, so no internet is needed.
 
 ### 10d. Start the bridge (SSH tab, once)
 ```bash
 sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
-  --device $RADIO:/dev/meshradio \
-  -p 4403:4403 local/nomad-mesh-bridge:1.0.1
+  -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' \
+  -e DEVICE=$RADIO -e DEVICE_FALLBACK=auto \
+  -p 4403:4403 local/nomad-mesh-bridge:1.0.2
 ```
-It starts by itself after nomad1 restarts. If the radio is unplugged, it stops after 30 seconds and Docker starts it again (it waits until the radio is back).
+What the new parts do (1.0.2):
+- `-v /dev:/dev:ro` and the two `--device-cgroup-rule` lines let the bridge see USB serial devices only (`ttyUSB`, `ttyACM`), so it can **follow the radio after a reset**. It isn't given anything else and isn't `--privileged`.
+- `-e DEVICE=$RADIO` is the radio's permanent name; the bridge opens it by that name every time.
+- `-e DEVICE_FALLBACK=auto`: if that name is missing but there is **exactly one** radio plugged in, it uses that one (for a radio that comes back under a new name). **Leave it out when two base radios are plugged in** (Meshtastic and MeshCore), so a bridge never picks the other radio.
+
+It starts by itself after nomad1 restarts. If the radio is unplugged, the bridge waits and reconnects by itself when it's back.
 
 Check it:
 ```bash
 sudo docker ps --filter name=nomad-mesh-bridge --format '{{.Names}}  {{.Status}}'
 sudo docker logs nomad-mesh-bridge
 ```
-You should see `nomad-mesh-bridge  Up …` and, in the log, `accepting connections from: 127.0.0.0/8, 172.16.0.0/12` and `radio open`.
+You should see `nomad-mesh-bridge  Up …` and, in the log, `Nomad Mesh Bridge 1.0.2`, `accepting connections from: 127.0.0.0/8, 172.16.0.0/12`, `one program at a time: …` and `radio open: /dev/serial/by-id/… → ttyACM0`.
+
+**One program per radio.** While Nomad Messages uses the radio, other programs (MeshMonitor, the Meshtastic web app, meshtasticd, another serial bridge) can't use the same one: the bridge turns them away and logs `refused … another program is using the radio`. To use MeshMonitor too, give it its own radio, or untick the radio in ⚙ › 📡 Radios while MeshMonitor uses it. ❓ Help › **One program per radio** has the details.
 
 **Only Nomad Messages can use the bridge.** It accepts connections only from nomad1 itself and from Docker apps on nomad1 (Docker's own `172.16–31.x.x` addresses). Other computers on your network are refused, and the log says `refused 192.168.1.23 (not a Docker app; …)`. To let one trusted computer in (for example a laptop running the Meshtastic app, while Nomad Messages has the radio turned off: only one program can use the radio at a time), add `-e ALLOW=` with its address, or a range like `192.168.1.0/24`, to the `docker run` line above (after `sudo docker rm -f nomad-mesh-bridge`):
 ```bash
 sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
-  --device $RADIO:/dev/meshradio -e ALLOW=192.168.1.50 \
-  -p 4403:4403 local/nomad-mesh-bridge:1.0.1
+  -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' \
+  -e DEVICE=$RADIO -e DEVICE_FALLBACK=auto -e ALLOW=192.168.1.50 \
+  -p 4403:4403 local/nomad-mesh-bridge:1.0.2
 ```
 
 ### 10e. Turn it on in Nomad Messages (Firefox, as an Admin)
@@ -260,20 +284,41 @@ A radio that isn't matched shows as its own **📡 person** (for example "Dad T1
 4. From the radio, send Camp Base `@Mom on my way` or `#Camping fire at 8`: it lands in that chat.
 5. **Group replies (1.1.1):** set a group to **Send to each member's own radio** and link two radios to people in it. Send `#Camping hello` from one radio: it shows in the group, and the other radio gets `[Camping] Dad: hello`. The radio that sent it doesn't get a copy.
 
-### 10i. Update the bridge to 1.0.1 (only if you set up the radio with 1.1.0)
-Skip this on a first setup (10c and 10d already built 1.0.1). After Step 1 copied the new files, in the SSH tab:
+### 10i. Update the bridge to 1.0.2 (if you set up a radio before 1.2.2)
+Skip this on a first setup (10c and 10d already built 1.0.2). nomad-mesh-bridge 1.0.2 keeps the program that's using the radio and follows the radio after a reset, so the `docker run` line changes. After Step 1 copied the new files, in the SSH tab:
+
+**1. Build it:**
 ```bash
 cd ~/nomad-messages/mesh-bridge
-sudo docker build -t local/nomad-mesh-bridge:1.0.1 .
-RADIO=/dev/serial/by-id/$(ls /dev/serial/by-id/ | head -1)
-echo $RADIO
+sudo docker build -t local/nomad-mesh-bridge:1.0.2 .
+```
+**2. Find the radio(s)** as in **10b** (and **10B-3** for MeshCore), so `echo $RADIO` (and `echo $RADIO_MC`) show the right radio.
+
+**3. Meshtastic bridge** (if you have one):
+```bash
 sudo docker rm -f nomad-mesh-bridge
 sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped \
-  --device $RADIO:/dev/meshradio \
-  -p 4403:4403 local/nomad-mesh-bridge:1.0.1
+  -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' \
+  -e DEVICE=$RADIO -e DEVICE_FALLBACK=auto \
+  -p 4403:4403 local/nomad-mesh-bridge:1.0.2
 sudo docker logs nomad-mesh-bridge
 ```
-`echo $RADIO` must show the radio, as in 10b. The log should show `Nomad Mesh Bridge 1.0.1`, `accepting connections from: …` and `radio open`, and within a few minutes `connected: 172.…` (Nomad Messages reconnects by itself; **↻ Refresh** in ⚙ › 📡 Radios › Meshtastic to see 🟢). Then remove the old bridge image (see **Cleaning up old versions**).
+With a MeshCore base radio plugged in too, leave out `-e DEVICE_FALLBACK=auto`.
+
+**4. MeshCore bridge** (if you have one):
+```bash
+sudo docker rm -f nomad-mesh-bridge-meshcore
+sudo docker run -d --name nomad-mesh-bridge-meshcore --restart unless-stopped \
+  -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' \
+  -e DEVICE=$RADIO_MC \
+  -p 4404:4403 local/nomad-mesh-bridge:1.0.2
+sudo docker logs nomad-mesh-bridge-meshcore
+```
+If MeshCore is your only base radio, you can add `-e DEVICE_FALLBACK=auto` after `-e DEVICE=$RADIO_MC`.
+
+Each log should show `Nomad Mesh Bridge 1.0.2` and `radio open: …`, and within a minute `connected 172.…` (Nomad Messages reconnects by itself; **↻ Refresh** in ⚙ › 📡 Radios to see 🟢). Then remove the old bridge image (see **Cleaning up old versions**).
+
+**Installed with the quick-install script (ready-made image)?** Instead of the steps above, run `sudo bash ~/nomad-messages/scripts/install.sh`, choose your radio(s) again, and answer **y** to replace each bridge. It downloads bridge 1.0.2 and uses the new `docker run` line. (Choose the firmware that's on each radio: MeshCore for a MeshCore radio.)
 
 ### 10j. Share radio positions with Nomad Navigator (new in 1.1.2, optional)
 Do this once Nomad Navigator is installed (its own directions, port 8590). Both apps run on nomad1, so nothing else is needed.
@@ -334,17 +379,18 @@ echo $RADIO_MC
 It's the same nomad-mesh-bridge (it only passes bytes along). This copy is called **nomad-mesh-bridge-meshcore** and uses port **4404** on nomad1:
 ```bash
 cd ~/nomad-messages/mesh-bridge
-sudo docker build -t local/nomad-mesh-bridge:1.0.1 .
+sudo docker build -t local/nomad-mesh-bridge:1.0.2 .
 sudo docker run -d --name nomad-mesh-bridge-meshcore --restart unless-stopped \
-  --device $RADIO_MC:/dev/meshradio \
-  -p 4404:4403 local/nomad-mesh-bridge:1.0.1
+  -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' \
+  -e DEVICE=$RADIO_MC \
+  -p 4404:4403 local/nomad-mesh-bridge:1.0.2
 ```
-(If you already built the bridge in 10c, the build just says it's up to date.) Check it:
+(If you already built the bridge in 10c, the build just says it's up to date.) If MeshCore is your **only** base radio, you can add `-e DEVICE_FALLBACK=auto` after `-e DEVICE=$RADIO_MC` (see 10d). With a Meshtastic base radio plugged in too, leave it out. Check it:
 ```bash
 sudo docker ps --filter name=nomad-mesh-bridge --format '{{.Names}}  {{.Status}}'
 sudo docker logs nomad-mesh-bridge-meshcore
 ```
-You should see `nomad-mesh-bridge-meshcore  Up …` (and `nomad-mesh-bridge  Up …` if Meshtastic is on too), and in the log `radio open`.
+You should see `nomad-mesh-bridge-meshcore  Up …` (and `nomad-mesh-bridge  Up …` if Meshtastic is on too), and in the log `radio open: …`. When Nomad Messages connects, the log says `… speaks MeshCore` and `radio speaks MeshCore`. **One program per radio** applies here too (see 10d): MeshMonitor can't use this radio while Nomad Messages does.
 
 ### 10B-5. Turn it on in Nomad Messages (Firefox, as an Admin)
 1. Open **http://nomad1:8580**, then **⚙ › 📡 Radios**. Open the **📡 MeshCore** box.
@@ -390,7 +436,29 @@ Works with Meshtastic and MeshCore. **Off to start.**
 
 When a person's radio is heard again after being away, nomad1 sends it, as direct messages, the radio messages it missed in that person's chats. It starts with `📬 You missed 4 messages`. Messages the radio already confirmed (✓📡) are skipped. If there are more than the limit, it sends the newest ones and ends with `…and 7 more: open Nomad Messages`. Every caught-up message is sent over the air again, so keep the numbers small.
 
+## Radios: don't do this
+- **Don't connect two programs to the same radio at once** (for example MeshMonitor and Nomad Messages both on port 4403). They can't share it, and messages get lost. See ❓ Help › **One program per radio** for ways to use both.
+- **Don't run another serial bridge or meshtasticd on the same USB radio** (for example `meshtastic-serial-bridge`). Only one program can open the radio: stop the other container first (`sudo docker stop NAME`). The install script warns about this.
+- **Don't forward ports 4403, 4404 or 8580** on your router to the internet.
+- **Don't use `ALLOW=any`** unless you know why: it lets every computer on your network talk to the radio.
+- **Don't run the bridge with `--privileged`**, or give it more than these directions say.
+- **Don't choose Meshtastic for a MeshCore radio** (or the other way round). Choose the firmware that's on the radio.
+- **Don't swap two radios between USB sockets** when they're named by socket (10b). If you must, find them again and restart the bridges.
+- **Don't use a charge-only USB cable or an unpowered USB hub** for a base radio.
+- **Don't unplug the radio while a message is sending.** It's sent again after the radio is back, so it may arrive twice.
+- **Don't use the base radio in the Meshtastic or MeshCore phone app over Bluetooth at the same time.** Use your own handheld radio for the phone app.
+- **Don't use `docker system prune -a`** to clean up: use **Cleaning up old versions**.
+
 ---
+
+## Changes in 1.2.2 (from 1.2.1), with nomad-mesh-bridge 1.0.2
+- **nomad-mesh-bridge 1.0.2: the program using a radio keeps it.** Before, each new connection knocked the old one off, so two programs on one radio (for example Nomad Messages and MeshMonitor) took turns every minute or so, and each lost messages. Now a newcomer is turned away with a one-line notice while the first program is active, and the log says `refused … another program is using the radio`. A program that has been silent for about 5½ minutes (`ACTIVE=330`) can be replaced, so a crashed one can't lock the radio. `TAKEOVER=newest` brings back the old behaviour.
+- **The bridge follows the radio by name.** It's given the radio's permanent name (`-e DEVICE=/dev/serial/by-id/…`, or `/dev/serial/by-path/…` for radios with the same name) and reopens it by that name after a reset, so it reconnects by itself. `DEVICE_FALLBACK=auto` uses the only radio there when the name is missing. It no longer gives up after 30 seconds without the radio; it waits.
+- **The bridge notices a program that's gone** within about 90 seconds (keep-alive), and its log says who connected, for how long, and why each connection ended. It also says which network each side speaks, and warns when the program speaks one and the radio doesn't answer (a radio in the wrong box).
+- **Nomad Messages:** ⚙ › 📡 Radios shows **Another program is using this radio** (with a ❓ link) and tries again now and then without knocking anyone off. When the bridge is running but the radio isn't plugged in, it says so. When the radio doesn't answer for 30 seconds, it says it may be set up in the wrong box. **🔌 Test** no longer opens a second connection while the radio is connected. Retrying after a failed connection now really backs off (5 seconds up to 5 minutes).
+- **❓ Help:** new topics **One program per radio** (MeshMonitor and other tools, ports), **Two base radios at once** and **Radio troubleshooting** (commands, what the log lines mean, and a "don't do this" list). MeshCore, Meshtastic-or-MeshCore and the radio overview point to them.
+- **Quick-install script:** asks which firmware is on the radio, uses the new `docker run` line (with the radio's permanent name), names radios by USB socket when two have the same name, and warns when another container already uses the radio.
+- **Update the bridge: Step 10i.** N-Messages (Android 1.0.6, Mac 1.0.2) keep working.
 
 ## Changes in 1.2.1 (from 1.2.0)
 - **Security hardening, found by GitHub's code scanning (CodeQL).** Wherever a browser sends a file name (backup downloads and restores, the Android download, pictures, and the type of an uploaded sound), nomad1 now finds that file in its own folder listing, or its own list of types, and uses that instead of the name it was sent. Download headers are built the same way.
@@ -845,9 +913,9 @@ sudo bash install.sh
 `less` shows the script before it runs (press **q** to leave). The script:
 1. checks for an Intel/AMD computer, Docker and Project NOMAD;
 2. makes `/opt/project-nomad/storage/nomad-messages` (an existing one is kept);
-3. downloads the newest image (or a given version: `sudo bash install.sh 1.2.1`);
+3. downloads the newest image (or a given version: `sudo bash install.sh 1.2.2`);
 4. asks about a radio: **0** none, **1** Meshtastic, **2** MeshCore or **3** both. It lists the USB radios and asks which is which (with one radio it picks it). It starts `nomad-mesh-bridge` (port 4403) and/or `nomad-mesh-bridge-meshcore` (port 4404), and asks before replacing a bridge that already exists. **0** leaves any existing bridges alone;
-5. prints what to type into Nomad's **Add App** (the Docker Image with its exact version, like `ghcr.io/xxentre/nomad-messages:1.2.1`), and which radios to turn on in ⚙ › 📡 Radios.
+5. prints what to type into Nomad's **Add App** (the Docker Image with its exact version, like `ghcr.io/xxentre/nomad-messages:1.2.2`), and which radios to turn on in ⚙ › 📡 Radios.
 
 It never deletes messages or backups, and it's safe to run again.
 
@@ -856,12 +924,12 @@ You don't have to: `local/nomad-messages` keeps working. Switching means updates
 
 **SSH tab** (the script is already on nomad1 from Step 1):
 ```bash
-sudo bash ~/nomad-messages/scripts/install.sh 1.2.1
+sudo bash ~/nomad-messages/scripts/install.sh 1.2.2
 ```
-- At **Choose 0-3**, press **0** to keep your bridges as they are (`local/nomad-mesh-bridge:1.0.1` works the same). Or choose your radios and answer **y** to replace each bridge with the ready-made one.
-- It ends with the **Docker Image**: `ghcr.io/xxentre/nomad-messages:1.2.1`.
+- At **Choose 0-3**, press **0** to keep your bridges as they are (a `local/nomad-mesh-bridge:1.0.2` from Step 10i works the same). Or choose the firmware on your radio(s) and answer **y** to replace each bridge with the ready-made one.
+- It ends with the **Docker Image**: `ghcr.io/xxentre/nomad-messages:1.2.2`.
 
-**Firefox:** open **http://nomad1:8080**, edit **Nomad Messages**, change the Docker Image to `ghcr.io/xxentre/nomad-messages:1.2.1`, then save and restart. Press **Cmd+Shift+R** in the browser. The bottom of ⚙ Settings still says **Nomad Messages 1.2.1**.
+**Firefox:** open **http://nomad1:8080**, edit **Nomad Messages**, change the Docker Image to `ghcr.io/xxentre/nomad-messages:1.2.2`, then save and restart. Press **Cmd+Shift+R** in the browser. The bottom of ⚙ Settings still says **Nomad Messages 1.2.2**.
 
 **Updating later with the ready-made image:** in the SSH tab run `sudo bash ~/nomad-messages/scripts/install.sh X.Y.Z` (press **0** at the radio question), then change the Docker Image in Nomad to `ghcr.io/xxentre/nomad-messages:X.Y.Z`. (The script on nomad1 comes from the newest zip; you can also download it again as in the Quick install.)
 
@@ -886,14 +954,14 @@ Then edit **Nomad Messages** in Nomad, change the Docker Image to `local/nomad-m
 cd ~/nomad-messages/mesh-bridge && sudo docker build -t local/nomad-mesh-bridge:A.B.C .
 RADIO=/dev/serial/by-id/$(ls /dev/serial/by-id/ | head -1); echo $RADIO
 sudo docker rm -f nomad-mesh-bridge
-sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped --device $RADIO:/dev/meshradio -p 4403:4403 local/nomad-mesh-bridge:A.B.C
+sudo docker run -d --name nomad-mesh-bridge --restart unless-stopped -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' -e DEVICE=$RADIO -e DEVICE_FALLBACK=auto -p 4403:4403 local/nomad-mesh-bridge:A.B.C
 ```
 For the **MeshCore** bridge, use its own name, port and radio (see 10B-3 for `RADIO_MC`):
 ```
 sudo docker rm -f nomad-mesh-bridge-meshcore
-sudo docker run -d --name nomad-mesh-bridge-meshcore --restart unless-stopped --device $RADIO_MC:/dev/meshradio -p 4404:4403 local/nomad-mesh-bridge:A.B.C
+sudo docker run -d --name nomad-mesh-bridge-meshcore --restart unless-stopped -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' -e DEVICE=$RADIO_MC -p 4404:4403 local/nomad-mesh-bridge:A.B.C
 ```
-With **two** base radios plugged in, set `RADIO=` and `RADIO_MC=` by hand (10B-3): `ls … | head -1` would pick only the first one.
+With **two** base radios plugged in, set `RADIO=` and `RADIO_MC=` by hand (10B-3): `ls … | head -1` would pick only the first one. Leave out `-e DEVICE_FALLBACK=auto` then.
 
 Nomad Messages reconnects to the radios by itself.
 
@@ -909,7 +977,7 @@ sudo docker images local/nomad-messages
 ```
 The first line must show the newest version (`Up`). Then remove each older version listed, for example:
 ```bash
-sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/nomad-messages:1.0.2 local/nomad-messages:1.0.3 local/nomad-messages:1.0.4 local/nomad-messages:1.0.5 local/nomad-messages:1.0.6 local/nomad-messages:1.0.7 local/nomad-messages:1.1.0 local/nomad-messages:1.1.1 local/nomad-messages:1.1.2 local/nomad-messages:1.2.0
+sudo docker rmi local/nomad-messages:1.0.0 local/nomad-messages:1.0.1 local/nomad-messages:1.0.2 local/nomad-messages:1.0.3 local/nomad-messages:1.0.4 local/nomad-messages:1.0.5 local/nomad-messages:1.0.6 local/nomad-messages:1.0.7 local/nomad-messages:1.1.0 local/nomad-messages:1.1.1 local/nomad-messages:1.1.2 local/nomad-messages:1.2.0 local/nomad-messages:1.2.1
 sudo docker image prune -f
 ```
 `No such image` for a version you never built is fine. Don't use `docker system prune -a`: it would also remove `local/checklist-android-builder:1.0` and stopped apps' images.
@@ -927,12 +995,14 @@ sudo docker image prune -f
 ```
 **"image is being used by running container"** means Nomad (or a bridge) still uses it: keep it. After switching nomad1 to the ready-made image, the old `local/nomad-messages` images can go as above (Nomad Cleanup keeps the newest `local/` one; remove it by hand once Nomad uses `ghcr.io/...`).
 
-**nomad-mesh-bridge:** Nomad Cleanup keeps it while it's running (a container uses it). After the bridge update to 1.0.1 (Step 10i), check the running bridge is 1.0.1, then remove 1.0.0:
+**nomad-mesh-bridge:** Nomad Cleanup keeps it while it's running (a container uses it). After the bridge update to 1.0.2 (Step 10i), check every running bridge is 1.0.2, then remove the older ones:
 ```bash
-sudo docker ps --filter name=nomad-mesh-bridge --format '{{.Image}}   {{.Status}}'
-sudo docker rmi local/nomad-mesh-bridge:1.0.0
+sudo docker ps --filter name=nomad-mesh-bridge --format '{{.Names}}   {{.Image}}   {{.Status}}'
+sudo docker rmi local/nomad-mesh-bridge:1.0.0 local/nomad-mesh-bridge:1.0.1
 ```
-The first line must show `local/nomad-mesh-bridge:1.0.1   Up …`. `No such image` means it's already gone.
+Each line must show `…:1.0.2   Up …` (for example `nomad-mesh-bridge   local/nomad-mesh-bridge:1.0.2   Up 5 minutes`). `No such image` means it's already gone. With the ready-made bridge (installed by the script), remove the older one with `sudo docker rmi ghcr.io/xxentre/nomad-mesh-bridge:1.0.1` once the bridges show `ghcr.io/xxentre/nomad-mesh-bridge:latest` (or `:1.0.2`) and `Up`.
+
+**Old containers from other radio tools** (for example a stopped `meshtastic-bridge` from MeshMonitor's serial bridge): if you no longer use them, remove them so they can't start again and take the radio: `sudo docker rm meshtastic-bridge` (use the name `sudo docker ps -a` shows).
 
 **No longer using MeshCore:** untick **Use this radio (MeshCore)** in ⚙ › 📡 Radios and Save, then in the SSH tab:
 ```bash
@@ -947,20 +1017,20 @@ sudo docker rm -f nomad-mesh-bridge
 
 **No radios at all any more:** remove both bridges as above, then the image:
 ```bash
-sudo docker rmi local/nomad-mesh-bridge:1.0.1 local/nomad-mesh-bridge:1.0.0
+sudo docker rmi local/nomad-mesh-bridge:1.0.2 local/nomad-mesh-bridge:1.0.1 local/nomad-mesh-bridge:1.0.0
 ```
-Radio messages already in your chats stay either way.
+(or `ghcr.io/xxentre/nomad-mesh-bridge:latest` and its version tags, for the ready-made bridge). Radio messages already in your chats stay either way.
 
 **On the Mac (Mac tab):** delete the older `nomad-messages-*.zip` files and the unzipped `nm1…` folders in Downloads; keep the newest zip.
 
 ## Troubleshooting (SSH tab)
 Check that the app is running:
 ```bash
-sudo docker ps --filter ancestor=local/nomad-messages:1.2.1
+sudo docker ps --filter ancestor=local/nomad-messages:1.2.2
 ```
-Read its log. A good start shows `Nomad Messages 1.2.1 listening on port 8580 (data in /app)`. With the radio on, it also shows `Meshtastic: connected to …`.
+Read its log. A good start shows `Nomad Messages 1.2.2 listening on port 8580 (data in /app)`. With the radio on, it also shows `Meshtastic: connected to …`.
 ```bash
-sudo docker logs $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1)
+sudo docker logs $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.2)
 ```
 See what's saved:
 ```bash
@@ -968,11 +1038,11 @@ sudo ls -l /opt/project-nomad/storage/nomad-messages/data /opt/project-nomad/sto
 ```
 - **List the people:**
   ```bash
-  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1) python3 /srv/nomad-messages/server.py list-people
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.2) python3 /srv/nomad-messages/server.py list-people
   ```
 - **Every Admin forgot their PIN** (or someone needs a reset and no Admin is around): this sets a temporary PIN while the app is running. Put the person's name in the quotes and the temporary PIN after it. It takes up to 5 seconds. They choose a new PIN when they sign in.
   ```bash
-  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1) python3 /srv/nomad-messages/server.py reset-pin "Mom" 2468
+  sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.2) python3 /srv/nomad-messages/server.py reset-pin "Mom" 2468
   ```
 - **N-Messages (phone or Mac) stops responding to clicks or taps on the chat list, + New or the name button:** that was the typing-counter problem fixed in 1.0.7. Install 1.0.7 and update N-Messages (Android 1.0.6, Mac 1.0.1). Until then, restarting Nomad Messages helps until the next person types:
   ```bash
@@ -986,15 +1056,20 @@ sudo ls -l /opt/project-nomad/storage/nomad-messages/data /opt/project-nomad/sto
   sudo docker ps -a --filter name=nomad-mesh-bridge --format '{{.Names}}  {{.Status}}'
   sudo docker logs --tail 20 nomad-mesh-bridge
   ```
-  - `radio not found … exiting` (and Status `Restarting`): the radio is unplugged, or it came back under another name. Plug it in and check `ls -l /dev/serial/by-id/`. If the name changed, start the bridge again (10b and 10d, after `sudo docker rm -f nomad-mesh-bridge`).
+  - `waiting for the radio …` (1.0.2): the radio is unplugged, or not found by its name. Plug it in and check `ls -l /dev/serial/by-id/`. The bridge picks it up by itself when it's back. If its name changed (another USB socket or cable chip), start the bridge again with the new name (10b and 10d, after `sudo docker rm -f nomad-mesh-bridge`).
+  - `radio not found … exiting` (and Status `Restarting`): an older bridge (1.0.1). Update it (Step 10i).
   - `No such container`: do Step 10d.
-- **🔴 Not connected: … didn't answer** (or a timeout): something else is on port 4403, or the address isn't `auto`. Set **Address** to `auto` and **Port** to `4403` and Save. To check from nomad1: `sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1) python3 -c "import socket;socket.create_connection(('172.17.0.1',4403),3);print('ok')"`.
+- **🔴 Not connected: … didn't answer** (or a timeout): something else is on port 4403, or the address isn't `auto`. Set **Address** to `auto` and **Port** to `4403` and Save. To check from nomad1: `sudo docker exec $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.2) python3 -c "import socket;socket.create_connection(('172.17.0.1',4403),3);print('ok')"`.
 - **Connected, but nothing comes in from the other radios:** all radios must have the same **region**, **LoRa preset** and **channel** (name and key) as the base radio. In the Meshtastic app on a T1000-E phone, check the base radio shows in the node list. In ⚙ › 📡 Radios › Meshtastic › 💬 Chats, check that channel is linked to a chat.
-- **The bridge log keeps saying `connected` and `disconnected`:** another program you allowed with `ALLOW=` (for example the Meshtastic app on a computer) is using the bridge. Only one program can use it at a time. Disconnect the other one.
-- **The bridge log says `refused 192.168.…`:** a computer on your network tried to use the base radio, and the bridge turned it away (1.0.1). That's expected. To allow a computer you trust, see **10d** (`ALLOW=`).
+- **The radio connects for a minute or two, then drops** (and the bridge log says `new connection from 172.17.0.1 replaces the old one` again and again): two programs are using one radio, for example Nomad Messages and MeshMonitor, or MeshMonitor with two sources on the same port. That's bridge 1.0.1. Update it (Step 10i), then use one program per radio (❓ Help › **One program per radio**).
+- **⚙ › 📡 Radios says "Another program is using this radio"** (and the bridge log says `refused … another program is using the radio`): something else has the radio, for example MeshMonitor, the Meshtastic web app, or a program you allowed with `ALLOW=`. Stop the other one, or give each program its own radio. Nomad Messages connects by itself within a few minutes once the radio is free.
+- **The radio keeps resetting** (`sudo dmesg | grep -i -e ttyUSB -e ttyACM -e disconnect | tail` shows many `disconnect` lines, or the radio comes back as `ttyACM0` instead of `ttyUSB0`): try another USB cable, plug it straight into nomad1 (not through an unpowered hub), and update the radio's firmware. Bridge 1.0.2 reconnects by itself after each reset.
+- **⚙ › 📡 Radios says "the radio hasn't answered in 30 s"** (or the bridge log says `is this a MeshCore radio?`): the radio is in the wrong box, for example a MeshCore radio in the Meshtastic box. Use the box for the firmware that's on the radio (MeshCore's bridge is on port 4404). With the quick-install script, run it again, choose the right firmware and answer **y** to replace the bridge.
+- **Two radios with the same name** (one line in `ls -l /dev/serial/by-id/` for two radios): name them by USB socket instead (10b).
+- **The bridge log says `refused 192.168.…`:** a computer on your network tried to use the base radio, and the bridge turned it away (1.0.1 and newer). That's expected. To allow a computer you trust, see **10d** (`ALLOW=`).
 - **The bridge log says `refused` with the address of Nomad Messages itself** (Meshtastic stays 🔴 and the log shows `refused 10.…` or `refused 192.168.…` every minute): your Docker uses other addresses than `172.16–31.x.x`. Find Nomad Messages' address, then start the bridge again with it in `ALLOW=`:
   ```bash
-  sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.1)
+  sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(sudo docker ps -q --filter ancestor=local/nomad-messages:1.2.2)
   ```
   Use the address shown (for example `ALLOW=10.0.5.3`) in the `docker run` line in 10d.
 - **Admins can't find a conversation:** check ⚙ › 🔑 Sign-in › **Admins can read all conversations**. When it's off, Admins only see chats they are in. The sign-in screen and ℹ️ About say which way it is set.

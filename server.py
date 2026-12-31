@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 APP_NAME = "Nomad Messages"
 PORT = int(os.environ.get("PORT", "8580"))
 DATA_ROOT = os.environ.get("DATA_DIR", "/app")
@@ -1414,6 +1414,7 @@ def mesh_handle(payload):
     if 7 in fr:                                   # config complete
         mesh_rt["connected"] = True
         mesh_rt["error"] = ""
+        mesh_rt["help"] = ""
         log("Meshtastic: connected to %s (%s), %d nodes" % (mesh_node_name(mesh_rt["my_num"]), mesh_rt["addr"], len(mesh_rt["nodes"])))
         with lock:
             bump_tick()
@@ -1497,6 +1498,58 @@ def mesh_ack(rid, err):
         changed()
 
 
+class BridgeBusy(Exception):
+    """1.2.2: nomad-mesh-bridge 1.0.2 turned us away with a one-line notice."""
+
+
+BUSY_TAG = b"NOMAD-MESH-BRIDGE BUSY:"
+
+
+def bridge_notice(buf):
+    i = buf.find(BUSY_TAG)
+    if i < 0:
+        return None
+    line = bytes(buf[i + len(BUSY_TAG):]).split(b"\n")[0]
+    return line.decode("utf-8", "replace").strip()[:200]
+
+
+def bridge_trouble(rt, e, name, bridge):
+    """1.2.2: a clear status (and which ❓ Help topic explains it) for a failed radio connection."""
+    if isinstance(e, BridgeBusy):
+        text = str(e)
+        if "another program" in text:
+            rt["help"] = "meshbusy"
+            return ("Another program is using this radio (for example MeshMonitor). Only one program can use a radio "
+                    "at a time: stop the other one, or give each its own radio. Trying again now and then.")
+        rt["help"] = "meshtrouble"
+        return "%s is running, but the radio isn't connected to the NOMAD computer (check the USB cable)." % bridge
+    rt["help"] = "meshtrouble"
+    if isinstance(e, ConnectionRefusedError):
+        return "nothing is listening on %s (is the %s running?)" % (rt["addr"], bridge)
+    if isinstance(e, socket.timeout):
+        return "%s didn't answer" % rt["addr"]
+    return str(e) or e.__class__.__name__
+
+
+NO_ANSWER_S = 30
+
+
+def mesh_ago(sec):
+    sec = int(max(0, sec))
+    return "%d s" % sec if sec < 90 else "%d min" % round(sec / 60) if sec < 5400 else "%.1f h" % (sec / 3600)
+
+
+def no_answer_check(rt, other):
+    """1.2.2: connected to the bridge, but the radio never finished the handshake."""
+    if not rt["connected"] and rt["since"] and now() - rt["since"] > NO_ANSWER_S and not rt.get("noanswer"):
+        rt["noanswer"] = True
+        rt["help"] = "meshtrouble"
+        rt["error"] = ("connected to the bridge, but the radio hasn't answered in %d s. Is it a %s radio "
+                       "(set up in the wrong box)? Check the radio's firmware." % (NO_ANSWER_S, other))
+        log("%s: the radio hasn't answered in %d s (is it a %s radio?)" % (
+            "Meshtastic" if other == "MeshCore" else "MeshCore", NO_ANSWER_S, other))
+
+
 def mesh_worker():
     backoff = 5
     buf = bytearray()
@@ -1507,7 +1560,7 @@ def mesh_worker():
             mesh_wake.clear()
             continue
         host, port = mesh_host(), int(m.get("port") or 4403)
-        mesh_rt.update({"addr": "%s:%d" % (host, port), "connected": False, "nodes": {}, "channels": {}, "fw": ""})
+        mesh_rt.update({"addr": "%s:%d" % (host, port), "connected": False, "nodes": {}, "channels": {}, "fw": "", "noanswer": False})
         gen = mesh_rt["gen"] = mesh_rt["gen"] + 1
         try:
             s = socket.create_connection((host, port), timeout=10)
@@ -1517,7 +1570,6 @@ def mesh_worker():
             buf = bytearray()
             mesh_write(pb_v(3, random.randint(1, 0x7FFFFFFF) | 0x10000))   # want_config_id
             last_beat = now()
-            backoff = 5
             while mesh_rt["gen"] == gen and mesh_cfg().get("enabled"):
                 r, _, _ = select.select([s], [], [], 2)
                 if r:
@@ -1525,6 +1577,9 @@ def mesh_worker():
                     if not chunk:
                         raise OSError("the radio connection closed")
                     buf += chunk
+                    busy = bridge_notice(buf)
+                    if busy is not None:
+                        raise BridgeBusy(busy)
                     while True:
                         i = buf.find(b"\x94\xc3")
                         if i < 0:
@@ -1551,12 +1606,11 @@ def mesh_worker():
                     last_beat = now()
                 mesh_send_some()
                 mesh_timeouts()
+                no_answer_check(mesh_rt, "MeshCore")
+                if mesh_rt["connected"]:
+                    backoff = 5                            # 1.2.2: reset only once the radio answered
         except Exception as e:
-            msg = str(e) or e.__class__.__name__
-            if isinstance(e, ConnectionRefusedError):
-                msg = "nothing is listening on %s (is the nomad-mesh-bridge running?)" % mesh_rt["addr"]
-            elif isinstance(e, socket.timeout):
-                msg = "%s didn't answer" % mesh_rt["addr"]
+            msg = bridge_trouble(mesh_rt, e, "Meshtastic", "nomad-mesh-bridge")
             if mesh_rt["error"] != msg:
                 log("Meshtastic:", msg)
             mesh_rt["error"] = msg
@@ -1573,6 +1627,7 @@ def mesh_worker():
                     bump_tick()
         if mesh_rt["gen"] != gen or not mesh_cfg().get("enabled"):
             continue                                       # settings changed: reconnect now
+        mesh_wake.clear()                                 # 1.2.2: ignore wake-ups from the failed attempt itself
         mesh_wake.wait(backoff)
         mesh_wake.clear()
         backoff = min(300, backoff * 2)
@@ -2087,6 +2142,7 @@ def mesh_status(admin=False, me_admin=None):
     out.update({"addr": mesh_rt["addr"] or "%s:%s" % (mesh_host(), m.get("port")), "error": mesh_rt["error"],
                 "since": mesh_rt["since"] if mesh_rt["connected"] else 0, "last_packet": mesh_rt["last_packet"],
                 "base_id": node_id(mesh_rt["my_num"]) if mesh_rt["my_num"] else "", "preset": mesh_rt.get("preset", ""),
+                "help": "" if mesh_rt["connected"] else mesh_rt.get("help", ""),
                 "queue": len(state.get("mesh_out", [])), "waiting_ack": len(mesh_pkts)})
     if admin:
         out["settings"] = {k: m[k] for k in ("enabled", "host", "port", "kids_send", "reply_min")}
@@ -2297,6 +2353,7 @@ def mc_handle(f):
         if not mc_rt["connected"]:
             mc_rt["connected"] = True
             mc_rt["error"] = ""
+            mc_rt["help"] = ""
             log("MeshCore: connected to %s (%s), %d contacts" % (mc_rt["name"] or "the base radio", mc_rt["addr"], len(mc_rt["contacts"])))
             with lock:
                 bump_tick()
@@ -2471,7 +2528,7 @@ def mc_worker():
             mc_wake.clear()
             continue
         host, port = mesh_host(m.get("host")), int(m.get("port") or 4404)
-        mc_rt.update({"addr": "%s:%d" % (host, port), "connected": False, "contacts": {}, "channels": {}, "fw": ""})
+        mc_rt.update({"addr": "%s:%d" % (host, port), "connected": False, "contacts": {}, "channels": {}, "fw": "", "noanswer": False})
         gen = mc_rt["gen"] = mc_rt["gen"] + 1
         del mc_cmds[:]
         mc_inflight[0] = None
@@ -2486,7 +2543,6 @@ def mc_worker():
             mc_cmd(b"\x06" + struct.pack("<I", int(now())))          # set the radio's clock
             mc_cmd(b"\x04", {"what": "contacts"})                    # contacts
             last_beat = now()
-            backoff = 5
             while mc_rt["gen"] == gen and mc_cfg().get("enabled"):
                 mc_pump()
                 r, _, _ = select.select([s], [], [], 0.5)
@@ -2495,6 +2551,9 @@ def mc_worker():
                     if not chunk:
                         raise OSError("the radio connection closed")
                     buf += chunk
+                    busy = bridge_notice(buf)
+                    if busy is not None:
+                        raise BridgeBusy(busy)
                     while True:
                         i = buf.find(b">")
                         if i < 0:
@@ -2521,12 +2580,11 @@ def mc_worker():
                     last_beat = now()
                 mc_send_some()
                 mc_timeouts()
+                no_answer_check(mc_rt, "Meshtastic")
+                if mc_rt["connected"]:
+                    backoff = 5                            # 1.2.2: reset only once the radio answered
         except Exception as e:
-            msg = str(e) or e.__class__.__name__
-            if isinstance(e, ConnectionRefusedError):
-                msg = "nothing is listening on %s (is the MeshCore nomad-mesh-bridge running?)" % mc_rt["addr"]
-            elif isinstance(e, socket.timeout):
-                msg = "%s didn't answer" % mc_rt["addr"]
+            msg = bridge_trouble(mc_rt, e, "MeshCore", "MeshCore nomad-mesh-bridge (nomad-mesh-bridge-meshcore)")
             if mc_rt["error"] != msg:
                 log("MeshCore:", msg)
             mc_rt["error"] = msg
@@ -2550,6 +2608,7 @@ def mc_worker():
                     bump_tick()
         if mc_rt["gen"] != gen or not mc_cfg().get("enabled"):
             continue
+        mc_wake.clear()                                 # 1.2.2: ignore wake-ups from the failed attempt itself
         mc_wake.wait(backoff)
         mc_wake.clear()
         backoff = min(300, backoff * 2)
@@ -2644,6 +2703,7 @@ def mc_status(admin=False, me_admin=None):
     out.update({"addr": mc_rt["addr"] or "%s:%s" % (mesh_host(m.get("host")), m.get("port")), "error": mc_rt["error"],
                 "since": mc_rt["since"] if mc_rt["connected"] else 0, "last_packet": mc_rt["last_packet"],
                 "base_id": mc_rt.get("self_id", ""), "queue": len(state.get("mc_out", [])), "waiting_ack": len(mc_acks),
+                "help": "" if mc_rt["connected"] else mc_rt.get("help", ""),
                 "radio": {"freq": mc_rt.get("freq", 0) / 1000.0, "bw": mc_rt.get("bw", 0) / 1000.0, "sf": mc_rt.get("sf", 0), "cr": mc_rt.get("cr", 0)}})
     if admin:
         out["settings"] = {k: m[k] for k in ("enabled", "host", "port")}
@@ -2891,10 +2951,23 @@ class MeshApi:
         if host.lower() == "auto":
             host = mesh_host("auto")
         port = int(b.get("port") or m["port"] or (4404 if net == "mc" else 4403))
+        rt = mc_rt if net == "mc" else mesh_rt
+        if rt["connected"] and rt.get("sock") and rt["addr"] == "%s:%d" % (host, port):
+            # 1.2.2: don't open a second connection (the bridge allows one program per radio)
+            return {"ok": True, "text": "✅ Connected to the radio at %s for %s. (Test doesn't open a second connection: "
+                    "a radio talks to one program at a time.)" % (rt["addr"], mesh_ago(now() - rt["since"]))}
         t0 = now()
         try:
             s = socket.create_connection((host, port), timeout=4)
+            s.settimeout(0.6)
+            try:
+                hello = s.recv(300)
+            except (socket.timeout, OSError):
+                hello = b""
             s.close()
+            busy = bridge_notice(hello)
+            if busy is not None:
+                return {"ok": False, "text": "⚠️ The bridge at %s:%d answered, but: %s" % (host, port, busy)}
             return {"ok": True, "text": "✅ Something answered at %s:%d in %d ms. %s" % (
                 host, port, (now() - t0) * 1000,
                 "Connected to the radio." if (mc_rt if net == "mc" else mesh_rt)["connected"] else

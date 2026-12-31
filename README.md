@@ -62,6 +62,8 @@ The images: [`ghcr.io/xxentre/nomad-messages`](https://github.com/xxentre/nomad-
 | **MeshCore LoRa radios** *(optional, 1.2.0)* | The same with a **MeshCore** base radio (Companion USB firmware) and the MeshCore phone app, through a second copy of nomad-mesh-bridge. Use Meshtastic, MeshCore, both (two base radios: messages are passed between them) or neither. |
 | **Nomad Navigator** *(optional)* | Nomad Messages can share the radios' positions with [Nomad Navigator](https://github.com/xxentre/nomad-navigator) so they show on its map, protected by a key both apps share. Off until an Admin turns it on. |
 
+**One program per radio:** a base radio can talk to only one program at a time. While Nomad Messages uses a radio, other tools (for example [MeshMonitor](https://github.com/Yeraze/meshmonitor), meshtasticd or another serial bridge) can't use the same one: give each its own radio, or take turns. The app's ❓ Help › *One program per radio* explains the options, and *Radio troubleshooting* lists what not to do.
+
 Without a radio, or without the phone apps, everything works the same in the browser.
 
 ## Build it yourself
@@ -84,8 +86,3 @@ Nomad Messages is made for a home or camp network. **Don't expose port 8580 (or 
 ## License
 
 [MIT](LICENSE) for Nomad Messages' own code. Bundled parts keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-
-## Credits
-
-Made by xxentre, with help from [Claude](https://github.com/claude) (Anthropic's AI). This is not associated with or coming from the Project NOMAD team.

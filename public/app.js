@@ -1,7 +1,7 @@
-/* Nomad Messages 1.2.1 — web app (also runs inside N-Messages for Android and N-Messages for Mac). No outside libraries; works offline on nomad1. */
+/* Nomad Messages 1.2.2 — web app (also runs inside N-Messages for Android and N-Messages for Mac). No outside libraries; works offline on nomad1. */
 (function () {
 'use strict';
-var VERSION = '1.2.1';
+var VERSION = '1.2.2';
 // 1.1.1: the Admin setting "Admins can read all conversations" (on to start). x = the /api/public answer or S.settings.
 function adminReadsAll(x) { x = x || (S && S.settings) || {}; return x.admin_read_all !== false; }
 function adminRuleText(x) { return adminReadsAll(x) ? 'Admins can read all conversations on this server.' : "🔒 Admins can't open chats they aren't in. Only the people in a chat can read it."; }
@@ -2120,7 +2120,9 @@ function netBox(p, N, r, redraw) {
   det.appendChild(h('summary', { style: 'cursor:pointer;font-weight:700;font-size:1.05em' }, [h('span', { text: '📡 ' + N.name + ' · ' + dot }), helpLink(N.help)]));
   var stat = !st.enabled ? '⚪ Off. Tick Use this radio below to turn it on.' : r.ok ? '🟢 Connected to <b>' + esc(r.base || 'the base radio') + '</b> (' + esc(r.base_id) + ')' + (r.fw ? ' · firmware ' + esc(r.fw) : '') + ' · ' + r.nodes.filter(function (n) { return n.heard; }).length + ' radios heard · last packet ' + esc(agoText(r.last_packet)) + (r.queue ? ' · <b>' + r.queue + '</b> waiting to send' : '')
     : '🔴 Not connected to ' + esc(r.addr) + (r.error ? ': ' + esc(r.error) : ' — connecting…') + (r.queue ? ' · <b>' + r.queue + '</b> waiting to send' : '');
-  det.appendChild(h('div', { class: 'warnbox', html: stat }));
+  var sbox = h('div', { class: 'warnbox', html: stat });
+  if (st.enabled && !r.ok && r.help) { sbox.appendChild(document.createTextNode(' ')); sbox.appendChild(helpLink(r.help)); }
+  det.appendChild(sbox);
   // connection
   var en = h('input', { type: 'checkbox', checked: st.enabled, title: 'Turn the ' + N.name + ' base radio on or off. Chats, messages and people stay either way.' });
   var host = h('input', { type: 'text', value: st.host, style: 'width:170px', title: 'auto = nomad1 itself (where nomad-mesh-bridge runs). Or the radio\'s IP address.' });
