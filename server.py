@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, quote
 
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.3.0"
 APP_NAME = "Nomad Messages"
 PORT = int(os.environ.get("PORT", "8580"))
 DATA_ROOT = os.environ.get("DATA_DIR", "/app")
@@ -2061,7 +2061,7 @@ def mesh_on_position(num, pos, heard):
     pos_update(node_id(num), lat, lon, alt, t)
 
 
-def pos_update(nid, lat, lon, alt, t):
+def pos_update(nid, lat, lon, alt, t, src=None):
     """Keep a radio's latest position and its trail (either network)."""
     old = mesh_pos.get(nid)
     if old and t < old["t"]:
@@ -2072,6 +2072,8 @@ def pos_update(nid, lat, lon, alt, t):
     cut = now() - POS_TRAIL_HOURS * 3600
     trail = [x for x in trail if x[0] >= cut][-500:]
     mesh_pos[nid] = {"lat": round(lat, 6), "lon": round(lon, 6), "alt": alt, "t": int(t), "trail": trail}
+    if src:
+        mesh_pos[nid]["src"] = src                 # 1.3.0: "asked" (telemetry) or "advert"
     mesh_pos_dirty[0] = True
 
 
@@ -2149,6 +2151,7 @@ def mesh_status(admin=False, me_admin=None):
         out["settings"]["share"] = dict(m.get("share") or {"enabled": False, "key": ""})
         out["settings"]["catchup"] = dict(m.get("catchup") or {})
         out["mc_on"] = bool(mc_cfg().get("enabled"))
+        out["found"] = bridge_found_public()            # 1.3.0: what the automatic bridge found
         out["positions"] = len(mesh_pos)
         out["share_last"] = mesh_rt.get("share_last", 0)
         out["channels"] = [{"ch": i, "name": mesh_channel_name(i), "role": c.get("role")} for i, c in sorted(mesh_rt["channels"].items())]
@@ -2201,7 +2204,9 @@ mc_next_send = [0.0]
 
 
 def mc_defaults():
-    return {"enabled": False, "host": "auto", "port": 4404, "bridge": {}, "radios": {}}
+    return {"enabled": False, "host": "auto", "port": 4404, "bridge": {}, "radios": {},
+            "positions": {"ask": False, "every_min": 15, "sensors": False},   # 1.3.0: ask radios for their position
+            "no_ask": [], "ask_noted": []}
 
 
 def mc_cfg():
@@ -2251,6 +2256,9 @@ def mc_pump():
 
 
 def mc_cmd_failed(ctx, why):
+    if ctx.get("what") == "telem":
+        mc_ask_pending[0] = None
+        mc_ask_record(ctx.get("nid"), "error")
     if ctx.get("send"):
         with lock:
             mc_mark(ctx["send"], "fail", why)
@@ -2282,7 +2290,7 @@ def mc_on_contact(ct, live=False):
         t = int(now()) if live else (ct["lastmod"] or ct["advert"] or int(now()))
         if t > now() + 600:
             t = int(now())
-        pos_update(ct["id"], ct["lat"], ct["lon"], None, t)
+        pos_update(ct["id"], ct["lat"], ct["lon"], None, t, "advert")
     if live:
         with lock:
             radio_heard(ct["id"])
@@ -2301,6 +2309,214 @@ def mc_contact_by_prefix(prefix_hex):
     return mc_rt["contacts"].get(nid), nid
 
 
+# ---------------------------------------------------------------- 1.3.0: asking radios for their position
+# MeshCore telemetry requests: the base radio asks one contact at a time (the firmware keeps only one
+# pending request). The answer (push 0x8B) carries Cayenne LPP data: battery voltage, and GPS if that
+# radio allows location for the base radio (or for anyone).
+mc_asks = {}                 # nid -> {"t": asked at, "rt": result at, "result": ..., "fails": n}
+mc_ask_now = []              # nids to ask as soon as possible (Locate now / Check my radio)
+mc_ask_pending = [None]      # {"nid", "tag", "until"} while waiting for an answer
+mc_volts = {}                # nid -> (volts, t)
+mc_sensors = {}              # nid -> ({name: value}, t)
+ASK_LIMIT_S = 60             # Locate now / Check my radio: once a minute per radio
+LPP_SIZES = {0: 1, 1: 1, 2: 2, 3: 2, 100: 4, 101: 2, 102: 1, 103: 2, 104: 1, 112: 2, 113: 6, 115: 2, 116: 2, 117: 2,
+             118: 4, 120: 1, 121: 2, 125: 2, 128: 2, 130: 4, 131: 4, 132: 2, 133: 4, 134: 6, 135: 3, 136: 9, 142: 1}
+LPP_NAMES = {103: ("temperature", 10.0, "°C"), 104: ("humidity", 2.0, "%"), 115: ("pressure", 10.0, "hPa"),
+             101: ("light", 1.0, "lux"), 121: ("altitude", 1.0, "m")}
+
+
+def lpp_parse(data):
+    """Cayenne LPP (big-endian) -> {"gps": (lat, lon, alt) or None, "volts": v or None, "sensors": {...}}"""
+    out = {"gps": None, "volts": None, "sensors": {}}
+    i = 0
+    while i + 2 <= len(data):
+        t = data[i + 1]
+        n = LPP_SIZES.get(t)
+        if n is None or i + 2 + n > len(data):
+            break
+        v = bytes(data[i + 2:i + 2 + n])
+        i += 2 + n
+        if t == 136:
+            lat = int.from_bytes(v[0:3], "big", signed=True) / 10000.0
+            lon = int.from_bytes(v[3:6], "big", signed=True) / 10000.0
+            alt = int.from_bytes(v[6:9], "big", signed=True) / 100.0
+            if (lat or lon) and -90 <= lat <= 90 and -180 <= lon <= 180:
+                out["gps"] = (lat, lon, alt)
+        elif t == 116 and out["volts"] is None:
+            out["volts"] = int.from_bytes(v, "big") / 100.0
+        elif t in LPP_NAMES:
+            name, div, unit = LPP_NAMES[t]
+            out["sensors"][name] = "%g %s" % (round(int.from_bytes(v, "big", signed=(t in (103, 121))) / div, 1), unit)
+    return out
+
+
+def mc_ask_who():
+    """Linked MeshCore radios that may be asked: matched to a real person who hasn't turned it off."""
+    m = mc_cfg()
+    out = []
+    for nid, pid in m["radios"].items():
+        if not nid.startswith("mc-"):
+            continue
+        p = person(pid)
+        if not p or p.get("deleted") or p.get("radio_only"):
+            continue
+        out.append((nid, p, pid not in m.get("no_ask", [])))
+    return out
+
+
+def mc_ask_record(nid, result):
+    a = mc_asks.setdefault(nid, {})
+    a["rt"] = now()
+    a["fails"] = a.get("fails", 0) + 1 if result == "no-answer" else 0
+    a["result"] = result
+
+
+def mc_ask_tick():
+    """Called from the MeshCore worker loop. One request at a time."""
+    if not mc_rt["connected"]:
+        return
+    pend = mc_ask_pending[0]
+    if pend:
+        if now() > pend["until"]:
+            mc_ask_pending[0] = None
+            mc_ask_record(pend["nid"], "no-answer")
+        return
+    if mc_inflight[0] or mc_cmds:
+        return                                     # the radio is busy with something else
+    pos = mc_cfg().get("positions") or {}
+    every = max(5, min(240, int(pos.get("every_min") or 15))) * 60
+    nid = None
+    while mc_ask_now:                              # Locate now / Check my radio first
+        cand = mc_ask_now.pop(0)
+        if cand in mc_rt["contacts"]:
+            nid = cand
+            break
+        mc_ask_record(cand, "not-contact")
+    if not nid and pos.get("ask"):
+        due = []
+        for cand, p, allowed in mc_ask_who():
+            if not allowed:
+                continue
+            last = mc_asks.get(cand, {}).get("t", 0)
+            if now() - last < every:
+                continue
+            if cand not in mc_rt["contacts"]:
+                if mc_asks.get(cand, {}).get("result") != "not-contact" or now() - last >= every:
+                    mc_asks.setdefault(cand, {})["t"] = now()
+                    mc_ask_record(cand, "not-contact")
+                continue
+            due.append((last, cand))
+        if due:
+            nid = min(due)[1]
+    if not nid:
+        return
+    c = mc_rt["contacts"][nid]
+    mc_asks.setdefault(nid, {})["t"] = now()
+    mc_ask_pending[0] = {"nid": nid, "tag": None, "until": now() + 20}
+    mc_cmd(bytes([39, 0, 0, 0]) + bytes.fromhex(c["key"]), {"what": "telem", "nid": nid})
+
+
+def mc_on_telemetry(f):
+    """Push 0x8B: [0x8B, 0, pubkey prefix (6), LPP data]."""
+    if len(f) < 8:
+        return
+    prefix = bytes(f[2:8]).hex()
+    c, nid = mc_contact_by_prefix(prefix)
+    pend = mc_ask_pending[0]
+    if pend and pend["nid"] == nid:
+        mc_ask_pending[0] = None
+    d = lpp_parse(f[8:])
+    t = int(now())
+    if c:
+        c["heard"] = t
+    if d["volts"] is not None:
+        mc_volts[nid] = (d["volts"], t)
+    if d["sensors"] and (mc_cfg().get("positions") or {}).get("sensors"):
+        mc_sensors[nid] = (d["sensors"], t)
+    if d["gps"]:
+        lat, lon, alt = d["gps"]
+        pos_update(nid, lat, lon, alt, t, "asked")
+        mc_ask_record(nid, "ok")
+    else:
+        mc_ask_record(nid, "no-gps")
+    with lock:
+        radio_heard(nid)
+
+
+def mc_ask_info(nid):
+    a = mc_asks.get(nid) or {}
+    p = mesh_pos.get(nid) or {}
+    v = mc_volts.get(nid)
+    sens = mc_sensors.get(nid)
+    return {"result": a.get("result", ""), "rt": int(a.get("rt", 0)), "asked": int(a.get("t", 0)),
+            "fails": a.get("fails", 0), "waiting": bool(mc_ask_pending[0] and mc_ask_pending[0]["nid"] == nid),
+            "pos_t": p.get("t", 0), "pos_src": p.get("src", ""), "alt": p.get("alt"),
+            "volts": v[0] if v else None, "sensors": sens[0] if sens else {}}
+
+
+def mc_radio_owner(nid):
+    return mc_cfg()["radios"].get(nid)
+
+
+def mc_ask_queue(nid):
+    """Locate now / Check my radio. Returns an error text, or ''."""
+    if not mc_rt["connected"]:
+        return "The MeshCore base radio isn't connected."
+    if now() - mc_asks.get(nid, {}).get("t", 0) < ASK_LIMIT_S or nid in mc_ask_now:
+        return "That radio was just asked. Wait a minute, then try again."
+    if nid not in mc_ask_now:
+        mc_ask_now.append(nid)
+    mc_wake.set()
+    return ""
+
+
+# ---------------------------------------------------------------- 1.3.0: what the automatic bridge found
+BRIDGE_STATUS_PORT = int(os.environ.get("BRIDGE_STATUS_PORT", "4405"))
+bridge_found = {"t": 0, "data": None, "error": ""}
+
+
+def bridge_status_poll(force=False):
+    """nomad-mesh-bridge 1.1.0 (automatic) answers on port 4405 with what it found. Older bridges don't."""
+    if not force and now() - bridge_found["t"] < 20:
+        return bridge_found
+    bridge_found["t"] = now()
+    mc_, mt_ = mc_cfg(), mesh_cfg()               # the bridge runs where the radios' boxes point
+    h = mc_.get("host") if mc_.get("enabled") else (mt_.get("host") if mt_.get("enabled") else "auto")
+    host = mesh_host(h)
+    try:
+        s = socket.create_connection((host, BRIDGE_STATUS_PORT), timeout=2)
+        s.settimeout(2)
+        d = b""
+        while b"\n" not in d and len(d) < 8192:
+            c = s.recv(4096)
+            if not c:
+                break
+            d += c
+        s.close()
+        tag = b"NOMAD-MESH-BRIDGE STATUS: "
+        if not d.startswith(tag):
+            raise ValueError("not a bridge")
+        bridge_found["data"] = json.loads(d[len(tag):].split(b"\n")[0].decode("utf-8"))
+        bridge_found["error"] = ""
+    except Exception as e:
+        bridge_found["data"] = None
+        bridge_found["error"] = str(e) or e.__class__.__name__
+    return bridge_found
+
+
+def bridge_found_public():
+    d = bridge_status_poll()["data"]
+    if not d:
+        return None
+    out = {"bridge": d.get("bridge", ""), "mode": d.get("mode", "")}
+    for k in ("mt", "mc"):
+        x = d.get(k) or {}
+        out[k] = {"port": x.get("port"), "radio": x.get("radio"), "name": x.get("name"), "in_use": bool(x.get("in_use"))}
+    out["spare"] = d.get("spare") or []
+    out["unknown"] = d.get("unknown") or []
+    return out
+
+
 def mc_handle(f):
     if not f:
         return
@@ -2310,6 +2526,8 @@ def mc_handle(f):
         if code == 0x83:                               # messages waiting
             if not any(p[0][:1] == b"\x0a" for p in mc_cmds):
                 mc_cmd(b"\x0a")
+        elif code == 0x8B:                             # 1.3.0: a telemetry answer
+            mc_on_telemetry(f)
         elif code == 0x82 and len(f) >= 5:             # a direct message was delivered
             mc_ack(struct.unpack_from("<I", f, 1)[0], True)
         elif code == 0x8A:                             # a new radio's advert
@@ -2367,6 +2585,12 @@ def mc_handle(f):
                 mc_rt["channels"][i] = {"name": name or ("Channel %d" % i)}
             else:
                 mc_rt["channels"].pop(i, None)
+    elif code == 6 and ctx.get("what") == "telem":    # 1.3.0: telemetry request sent
+        pend = mc_ask_pending[0]
+        if pend and pend["nid"] == ctx.get("nid") and len(f) >= 10:
+            est = struct.unpack_from("<I", f, 6)[0] / 1000.0
+            pend["tag"] = bytes(f[2:6]).hex()
+            pend["until"] = now() + min(60, max(8, est + 10))
     elif code == 6:                                    # a direct message went out
         if ctx.get("send") and len(f) >= 10:
             ack, wait = struct.unpack_from("<II", f, 2)
@@ -2380,7 +2604,12 @@ def mc_handle(f):
                 mc_mark(ctx["send"], "chsent")
     elif code == 1:                                    # error
         err = f[1] if len(f) > 1 else 0
-        if ctx.get("what") == "channel":
+        if ctx.get("what") == "telem":
+            pend = mc_ask_pending[0]
+            if pend and pend["nid"] == ctx.get("nid"):
+                mc_ask_pending[0] = None
+            mc_ask_record(ctx.get("nid"), "not-contact" if err == 2 else "error")
+        elif ctx.get("what") == "channel":
             mc_rt["channels"].pop(ctx.get("ch"), None)
         elif ctx.get("send"):
             why = MC_ERRORS.get(err, "error %d" % err)
@@ -2532,6 +2761,7 @@ def mc_worker():
         gen = mc_rt["gen"] = mc_rt["gen"] + 1
         del mc_cmds[:]
         mc_inflight[0] = None
+        mc_ask_pending[0] = None
         try:
             s = socket.create_connection((host, port), timeout=10)
             s.settimeout(None)
@@ -2581,6 +2811,7 @@ def mc_worker():
                 mc_send_some()
                 mc_timeouts()
                 no_answer_check(mc_rt, "Meshtastic")
+                mc_ask_tick()
                 if mc_rt["connected"]:
                     backoff = 5                            # 1.2.2: reset only once the radio answered
         except Exception as e:
@@ -2707,6 +2938,13 @@ def mc_status(admin=False, me_admin=None):
                 "radio": {"freq": mc_rt.get("freq", 0) / 1000.0, "bw": mc_rt.get("bw", 0) / 1000.0, "sf": mc_rt.get("sf", 0), "cr": mc_rt.get("cr", 0)}})
     if admin:
         out["settings"] = {k: m[k] for k in ("enabled", "host", "port")}
+        pos = m.get("positions") or {}
+        who = mc_ask_who()
+        out["positions"] = {"ask": bool(pos.get("ask")), "every_min": int(pos.get("every_min") or 15),
+                            "sensors": bool(pos.get("sensors")),
+                            "radios": sum(1 for _, _, a in who if a),
+                            "working": sum(1 for nid, _, a in who if a and (mc_asks.get(nid) or {}).get("result") == "ok")}
+        out["found"] = bridge_found_public()
         out["channels"] = [{"ch": i, "name": c.get("name", "")} for i, c in sorted(mc_rt["channels"].items())]
         out["max_ch"] = mc_rt.get("max_ch", 8)
         nodes = []
@@ -2715,13 +2953,16 @@ def mc_status(admin=False, me_admin=None):
             nodes.append({"id": nid, "long": c.get("name", ""), "short": MC_TYPES.get(c.get("type"), ""), "type": c.get("type"),
                           "heard": max(c.get("heard") or 0, state.get("radio_seen", {}).get(nid, 0)), "hops": c.get("hops"),
                           "battery": None, "pos": (mesh_pos.get(nid) or {}).get("t", 0),
-                          "pid": p["id"] if p and not p.get("deleted") else None, "radio_only": bool(p and p.get("radio_only"))})
+                          "pid": p["id"] if p and not p.get("deleted") else None, "radio_only": bool(p and p.get("radio_only")),
+                          "ask": mc_ask_info(nid),
+                          "ask_off": bool(p and p["id"] in m.get("no_ask", []))})
         for nid, pid in m["radios"].items():           # matched radios that aren't contacts right now
             if nid not in mc_rt["contacts"]:
                 p = person(pid)
                 if p and not p.get("deleted"):
                     nodes.append({"id": nid, "long": p["name"] if p.get("radio_only") else "", "short": "name only" if nid.startswith("mcn-") else "",
-                                  "heard": state.get("radio_seen", {}).get(nid, 0), "pid": p["id"], "radio_only": bool(p.get("radio_only"))})
+                                  "heard": state.get("radio_seen", {}).get(nid, 0), "pid": p["id"], "radio_only": bool(p.get("radio_only")),
+                                  "ask": mc_ask_info(nid), "ask_off": p["id"] in m.get("no_ask", []), "not_contact": True})
         nodes.sort(key=lambda x: (x["pid"] is None, x.get("type") not in (None, 1), -(x["heard"] or 0)))
         out["nodes"] = nodes[:300]
         out["chats"] = [{"id": c["id"], "type": c["type"], "name": c.get("name") or "", "members": c.get("members", []),
@@ -2931,6 +3172,42 @@ class MeshApi:
             if not re.fullmatch(r"mc-[0-9a-f]{12}|mcn-[0-9a-f]{10}", nid):
                 raise ApiError("Radio not found.")
             mesh_match(nid, b["match"].get("pid") or "")
+        bridge_found["t"] = 0                           # look again for what the bridge found
+        if "positions" in b:                            # 1.3.0
+            pb = b["positions"] or {}
+            pos = m.setdefault("positions", {"ask": False, "every_min": 15, "sensors": False})
+            if "every_min" in pb:
+                em = int(pb.get("every_min") or 15)
+                if not 5 <= em <= 240:
+                    raise ApiError("Ask every 5 to 240 minutes.")
+                pos["every_min"] = em
+            if "sensors" in pb:
+                pos["sensors"] = bool(pb["sensors"])
+            if "ask" in pb:
+                on = bool(pb["ask"])
+                if on and not pos.get("ask"):
+                    m["ask_noted"] = []                 # everyone gets the one-time note again
+                    log("MeshCore: asking linked radios for their position every %d min (turned on by %s)" % (pos["every_min"], me["name"]))
+                pos["ask"] = on
+            mc_wake.set()
+        if "ask_person" in b:                           # an Admin changes a person's choice (for children)
+            ap = b["ask_person"] or {}
+            tp = person(ap.get("pid"))
+            if not tp or tp.get("deleted"):
+                raise ApiError("Person not found.")
+            lst = m.setdefault("no_ask", [])
+            if ap.get("ask") and tp["id"] in lst:
+                lst.remove(tp["id"])
+            if not ap.get("ask") and tp["id"] not in lst:
+                lst.append(tp["id"])
+        if b.get("locate"):
+            nid = str(b["locate"])
+            if not re.fullmatch(r"mc-[0-9a-f]{12}", nid):
+                raise ApiError("Radio not found.")
+            err = mc_ask_queue(nid)
+            if err:
+                raise ApiError(err)
+            return {"ok": True, "text": "📍 Asking that radio now. The answer usually takes 5 to 30 seconds."}
         if b.get("advert"):
             if not mc_rt["connected"]:
                 raise ApiError("The MeshCore base radio isn't connected.")
@@ -2995,13 +3272,20 @@ class MeshApi:
             if net_of(nid) == "mc":
                 n = mc_rt["contacts"].get(nid) or {}
                 rs.append({"id": nid, "net": "mc", "long": n.get("name", ""), "short": "",
-                           "heard": max(n.get("heard") or 0, state.get("radio_seen", {}).get(nid, 0))})
+                           "heard": max(n.get("heard") or 0, state.get("radio_seen", {}).get(nid, 0)),
+                           "contact": nid in mc_rt["contacts"], "ask": mc_ask_info(nid)})
             else:
                 n = mesh_rt["nodes"].get(node_num(nid)) or {}
                 rs.append({"id": nid, "net": "mt", "long": n.get("long", ""), "short": n.get("short", ""), "heard": n.get("heard", 0)})
+        mcm = mc_cfg()
+        pos = mcm.get("positions") or {}
+        has_mc = any(r["net"] == "mc" and r["id"].startswith("mc-") for r in rs)
         return {"radios": rs, "send": me["id"] not in m.get("no_radio_send", []), "status": mesh_public(),
                 "mcore": mc_public(), "base_id": node_id(mesh_rt["my_num"]) if mesh_rt["my_num"] else "",
-                "mc_base_id": mc_rt.get("self_id", "")}
+                "mc_base_id": mc_rt.get("self_id", ""), "mc_base": mc_rt.get("name", ""),
+                "ask": {"on": bool(pos.get("ask") and mcm.get("enabled")), "every_min": int(pos.get("every_min") or 15),
+                        "me": me["id"] not in mcm.get("no_ask", []), "simple": bool(me.get("simple")),
+                        "note": bool(pos.get("ask") and mcm.get("enabled") and has_mc and me["id"] not in mcm.get("ask_noted", []))}}
 
     def POST_me_radio(self, q):
         me = self.me(q, True)
@@ -3024,6 +3308,26 @@ class MeshApi:
                 lst.remove(me["id"])
             if not b["send"] and me["id"] not in lst:
                 lst.append(me["id"])
+        if "ask" in b:                                  # 1.3.0: may my MeshCore radio be asked for its position?
+            if me.get("simple"):
+                raise ApiError("An Admin changes this for you.", 403)
+            lst = mc_cfg().setdefault("no_ask", [])
+            if b["ask"] and me["id"] in lst:
+                lst.remove(me["id"])
+            if not b["ask"] and me["id"] not in lst:
+                lst.append(me["id"])
+        if b.get("ask_note_seen"):
+            lst = mc_cfg().setdefault("ask_noted", [])
+            if me["id"] not in lst:
+                lst.append(me["id"])
+        if b.get("check"):                              # Check my radio
+            nid = str(b["check"])
+            if mc_radio_owner(nid) != me["id"]:
+                raise ApiError("That isn't your radio.")
+            err = mc_ask_queue(nid)
+            if err:
+                raise ApiError(err)
+            return {"ok": True, "text": "📍 Asking your radio now. The answer usually takes 5 to 30 seconds."}
         if b.get("unlink"):
             rm = radio_map(b["unlink"])
             if rm.get(b["unlink"]) == me["id"]:

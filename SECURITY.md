@@ -19,7 +19,7 @@ You should get a reply within 7 days. Once a fix is released, the report can be 
 
 ## What to know about Nomad Messages' security
 
-- It's designed for a **trusted home or camp network**. Don't forward port 8580 (Nomad Messages), 4403 or 4404 (nomad-mesh-bridge) on your router or put them on the internet. It uses plain http on your network.
+- It's designed for a **trusted home or camp network**. Don't forward port 8580 (Nomad Messages), 4403, 4404 or 4405 (nomad-mesh-bridge) on your router or put them on the internet. It uses plain http on your network.
 - **PINs keep people apart; they are not strong passwords.** 5 wrong PINs pause a name for 1 minute, but anyone on your network can try to sign in.
 - **"Admins can read all conversations" is a rule in the app, not encryption.** Messages are stored unencrypted in `/opt/project-nomad/storage/nomad-messages` on the server and in backup files. Anyone who can log in to the server, or has a backup file, can read them.
 - **Backups contain every message, picture and scrambled PIN.** Store them like any private file.

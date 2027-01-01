@@ -99,6 +99,16 @@ jobs:
           docker logs nmb-test 2>&1 | tee /tmp/bridge.log
           docker rm -f nmb-test
           grep -q "Nomad Mesh Bridge $BRIDGE_VERSION" /tmp/bridge.log || { echo "The bridge didn't start"; exit 1; }
+          if [ "$(printf '%s\n1.1.0\n' "$BRIDGE_VERSION" | sort -V | head -1)" = "1.1.0" ]; then
+            docker run -d --name nmb-auto -e MODE=auto -p 4405:4405 "$BRIDGE_IMAGE:$BRIDGE_VERSION"
+            sleep 4
+            docker logs nmb-auto 2>&1 | tee /tmp/bridge-auto.log
+            st=$(python3 -c 'import socket;s=socket.create_connection(("127.0.0.1",4405),3);print(s.recv(4096).decode())' || true)
+            docker rm -f nmb-auto
+            echo "Status: $st"
+            grep -q "(automatic)" /tmp/bridge-auto.log || { echo "The automatic bridge didn't start"; exit 1; }
+            echo "$st" | grep -q '"mode": "auto"' || { echo "The automatic bridge didn't answer on 4405"; exit 1; }
+          fi
 
       - name: Publish
         env:

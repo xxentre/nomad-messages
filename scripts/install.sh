@@ -2,20 +2,21 @@
 # Nomad Messages: quick install with the ready-made image (Intel/AMD NOMAD computers).
 #
 #   sudo bash install.sh            install or update to the newest version
-#   sudo bash install.sh 1.2.1      a given version
+#   sudo bash install.sh 1.3.0      a given version
 #
 # What it does, in order (it asks before anything that changes an existing setup):
 #   1. Checks this is an Intel/AMD (x86_64) computer with Docker and Project NOMAD.
 #   2. Makes the data folder /opt/project-nomad/storage/nomad-messages (kept if it exists).
 #   3. Downloads the ready-made image ghcr.io/xxentre/nomad-messages.
-#   4. Optional: sets up a radio bridge for a USB Meshtastic and/or MeshCore base radio.
+#   4. Starts the radio bridge (automatic): plug Meshtastic and/or MeshCore base radios in
+#      now or any time later; it finds them by itself. Nothing to re-run after that.
 #   5. Prints what to type into Project NOMAD's Add App form.
 # It never deletes your messages or backups, and it's safe to run again.
 #
-# Without questions (for example over a script): RADIO=none|meshtastic|meshcore|both,
-# and MT_DEV=/dev/serial/by-id/... MC_DEV=/dev/serial/by-id/... for the radios.
-# REPLACE=1 replaces existing bridges; IGNORE_OTHERS=1 starts a bridge even if another
-# container seems to use that radio (only one program can use a radio at a time).
+# Settings (optional): RADIO=none (no bridge at all) · REPLACE=1 (replace an existing bridge
+# without asking) · IGNORE="usb-FTDI_...,ttyUSB3" (USB devices the bridge must never touch).
+# The 1.2.x way, one bridge per radio: BRIDGE_MODE=single with RADIO=meshtastic|meshcore|both
+# (and MT_DEV=/dev/serial/by-id/... MC_DEV=...; IGNORE_OTHERS=1).
 set -euo pipefail
 
 OWNER="${OWNER:-xxentre}"
@@ -78,8 +79,89 @@ if [ "$VERSION" = latest ]; then
 fi
 say "✓ $APP_IMAGE"
 
+# ---------------------------------------------------------------- 4. radio bridge (automatic, 1.3.0)
+MT_ON=no; MC_ON=no; FOUND_MT=""; FOUND_MC=""
+warn() { printf '⚠️  %s\n' "$*"; }
+if [ "$RADIO" = none ]; then
+  step "4. Radio bridge"
+  say "Skipped (RADIO=none). Everything works in the browser without a radio."
+elif [ "${BRIDGE_MODE:-auto}" = auto ]; then
+  step "4. Radio bridge (automatic)"
+  say "One bridge looks after your LoRa base radios: plug them in now or any time later."
+  say "It finds out which firmware each radio runs and uses port 4403 for Meshtastic and 4404 for MeshCore."
+  BRIDGE_OK=yes
+  if ! docker pull "$BRIDGE_IMAGE"; then
+    warn "Couldn't download $BRIDGE_IMAGE. Skipping the radio bridge; run this again later to add it."
+    BRIDGE_OK=no
+  fi
+  if [ "$BRIDGE_OK" = yes ]; then
+    bv="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$BRIDGE_IMAGE" 2>/dev/null || true)"
+    case "$bv" in 1.0.*)
+      warn "The bridge image is $bv, older than 1.1.0 (the automatic one). Skipping; run this again later,"
+      warn "or use BRIDGE_MODE=single for the older way."
+      BRIDGE_OK=no;;
+    esac
+  fi
+  if [ "$BRIDGE_OK" = yes ]; then
+    # other containers that may be holding a USB radio (only one program can use a radio)
+    others=""
+    for id in $(docker ps -q 2>/dev/null); do
+      line="$(docker inspect --format '{{.Name}} {{.Config.Image}} {{range .HostConfig.Devices}}{{.PathOnHost}} {{end}}' "$id" 2>/dev/null || true)"
+      case "$line" in /nomad-mesh-bridge\ *|/nomad-mesh-bridge-meshcore\ *) continue;; esac
+      devs="${line#* * }"
+      case "$line" in *meshtastic-serial-bridge*|*meshtasticd*|*ser2net*) others="$others ${line%% *}"; continue;; esac
+      case "$devs" in *tty*|*serial*) others="$others ${line%% *}";; esac
+    done
+    others="$(echo "$others" | sed 's#/##g;s/^ *//')"
+    if [ -n "$others" ]; then
+      warn "Another container may be using a USB radio: $others"
+      say "   Only one program can use a radio at a time. If it uses one of your base radios, stop it:"
+      say "   sudo docker stop NAME  (the bridge locks each radio it uses, so the two can't mix)"
+    fi
+    # the old bridges (1.2.x: one per radio)
+    old=""
+    for n in nomad-mesh-bridge nomad-mesh-bridge-meshcore; do
+      [ -n "$(docker ps -aq --filter "name=^${n}\$")" ] && old="$old $n"
+    done
+    old="${old# }"
+    go=yes
+    if [ -n "$old" ]; then
+      say "You already have: $old"
+      if [ -n "${REPLACE:-}" ] || yes_no "Replace it with the automatic bridge (the newest version)?"; then
+        for n in $old; do docker rm -f "$n" >/dev/null && say "  removed $n"; done
+      else
+        go=no
+        say "Kept your bridge as it is. (Run this again any time to switch.)"
+      fi
+    fi
+    if [ "$go" = yes ]; then
+      # /dev is shared read-only, and only USB serial devices (ttyUSB 188, ttyACM 166) are allowed. Not privileged.
+      if docker run -d --name nomad-mesh-bridge --restart unless-stopped \
+          -v /dev:/dev:ro --device-cgroup-rule 'c 188:* rmw' --device-cgroup-rule 'c 166:* rmw' \
+          -e MODE=auto ${IGNORE:+-e IGNORE="$IGNORE"} \
+          -p 4403:4403 -p 4404:4404 -p 4405:4405 "$BRIDGE_IMAGE" >/dev/null; then
+        say "✓ Started nomad-mesh-bridge (automatic)"
+        sleep "${FIND_WAIT:-6}"
+        logs="$(docker logs nomad-mesh-bridge 2>&1 || true)"
+        FOUND_MT="$(printf '%s\n' "$logs" | grep -o 'Meshtastic radio on [^ ]*' | tail -1 || true)"
+        FOUND_MC="$(printf '%s\n' "$logs" | grep -o 'MeshCore radio on [^ ]*' | tail -1 || true)"
+        [ -n "$FOUND_MT" ] && { say "✓ Found: $FOUND_MT (port 4403)"; MT_ON=yes; }
+        [ -n "$FOUND_MC" ] && { say "✓ Found: $FOUND_MC (port 4404)"; MC_ON=yes; }
+        if [ -z "$FOUND_MT$FOUND_MC" ]; then
+          say "No radio found yet. Plug one in any time (a data cable, not charge-only): nothing to re-run."
+        fi
+        printf '%s\n' "$logs" | grep -q "didn't answer as a" && say "(Other USB devices that aren't radios are left alone. See sudo docker logs nomad-mesh-bridge.)"
+      else
+        warn "Couldn't start the bridge (is port 4403, 4404 or 4405 in use?). Check: sudo docker ps"
+      fi
+    fi
+  fi
+  say ""
+  say "One program per radio: while Nomad Messages uses a radio, no other program (for example"
+  say "MeshMonitor) can use the same one. See ❓ Help › One program per radio."
+else
 # ---------------------------------------------------------------- 4. radio (optional)
-step "4. Radio (optional)"
+step "4. Radio bridge (BRIDGE_MODE=single: one bridge per radio, the 1.2.x way)"
 if [ -z "$RADIO" ]; then
   say "Is a LoRa base radio plugged into this computer by USB? Which firmware is on it?"
   say "  0) No radio (you can run this again later)"
@@ -216,6 +298,8 @@ else
   say "No radio. Everything works in the browser without one."
 fi
 
+fi
+
 # ---------------------------------------------------------------- 5. what to type in NOMAD
 step "5. Add it to Project NOMAD"
 say "Open Project NOMAD in your browser, choose Add App (or edit Nomad Messages if it's"
@@ -234,7 +318,8 @@ if [ "$MT_ON" = yes ] || [ "$MC_ON" = yes ]; then
   say "Radio: as an Admin, open ⚙ › 📡 Radios and turn on:"
   [ "$MT_ON" = yes ] && say "   • Meshtastic  (host auto, port 4403)"
   [ "$MC_ON" = yes ] && say "   • MeshCore    (host auto, port 4404)"
+  [ "${BRIDGE_MODE:-auto}" = auto ] && say "   (The top of that page shows what the bridge found, with a Turn on button.)"
 fi
 say ""
-say "Keep ports 8580, 4403 and 4404 on your own network: don't forward them to the internet."
+say "Keep ports 8580, 4403, 4404 and 4405 on your own network: don't forward them to the internet."
 say "Done. ❓ Help inside the app explains everything else."
